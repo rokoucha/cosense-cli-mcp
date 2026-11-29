@@ -22,6 +22,8 @@ export const GUIDE_TOPICS: Record<string, string> = {
   'mcp.md': PREAMBLE,
   'SKILL.md': `${PREAMBLE}\n---\n\n${upstreamDoc('SKILL.md')}`,
   'read-page.md': upstreamDoc('read-page.md'),
+  'rewrite-page.md': upstreamDoc('rewrite-page.md'),
+  'term-pages.md': upstreamDoc('term-pages.md'),
   'edit-page.md': upstreamDoc('edit-page.md'),
   'upload-file.md': upstreamDoc('upload-file.md'),
   'login.md': LOGIN_DOC,

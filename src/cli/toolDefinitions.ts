@@ -344,9 +344,10 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
         command: 'searchFullText',
         args: [
           input.projectUrl,
-          input.query,
           ...(input.or ? ['--or'] : []),
           ...(input.sort ? ['--sort', input.sort] : []),
+          '--',
+          input.query,
         ],
       }),
     }),
@@ -362,7 +363,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
       }),
       build: (input) => ({
         command: 'search1hopLinks',
-        args: [input.pageUrl, input.query, ...(input.or ? ['--or'] : [])],
+        args: [input.pageUrl, ...(input.or ? ['--or'] : []), '--', input.query],
       }),
     }),
     defineTool({
@@ -377,7 +378,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
       }),
       build: (input) => ({
         command: 'search2hopLinks',
-        args: [input.pageUrl, input.query, ...(input.or ? ['--or'] : [])],
+        args: [input.pageUrl, ...(input.or ? ['--or'] : []), '--', input.query],
       }),
     }),
   ]

@@ -26,12 +26,14 @@ const UPSTREAM_REPO = 'helpfeel/cosense-cli'
  * 変えてもCLIが据え置きの間は古い生成物が使い回され、変更が効いていないのに
  * ビルドが通ってしまう。
  */
-const GENERATOR_VERSION = 4
+const GENERATOR_VERSION = 5
 
 /** 取得するスキル。上流の `skills/cosense/` 配下のパスをdoc名にマップする。 */
 const SKILL_DOC_PATHS: Record<string, string> = {
   'SKILL.md': 'skills/cosense/SKILL.md',
   'read-page.md': 'skills/cosense/read-page.md',
+  'rewrite-page.md': 'skills/cosense/rewrite-page.md',
+  'term-pages.md': 'skills/cosense/term-pages.md',
   'edit-page.md': 'skills/cosense/edit-page.md',
   'upload-file.md': 'skills/cosense/upload-file.md',
 }

@@ -136,7 +136,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
     defineTool({
       name: 'browsePage',
       description:
-        'Cosenseページの本文・メタデータ・関連タイトルを読む。閲覧・背景調査では read-page.md の手順を確認して起点ページに使う。',
+        '初回は先に guide({ topic: "read-page.md" }) を読む。ページ本文・メタデータ・関連タイトルを取得する。',
       scope: 'cosense:read',
       destructive: false,
       inputSchema: z.object({ pageUrl }),

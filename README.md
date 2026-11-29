@@ -85,3 +85,13 @@ HTTP loopback URLを登録し、認可時は完全一致で検証します。
 署名には `JWE_KEYS_REFRESH_TOKEN` から用途別に導出した鍵を使います。
 全インスタンスで同じ鍵と `ISSUER` を設定してください。登録時の鍵を削除すると、
 その鍵で登録したクライアントは再登録が必要です。個別の登録更新・削除には対応しません。
+
+## MCP 経由のスキル配信
+
+Claude / Claude Code の Skills over MCP（公開ベータ）では、OAuth 接続した `/mcp` から `cosense` スキルを検出できます。MCP 2026-07-28 の `server/discover` と `skills/list` で見つけ、必要なときに `skill://cosense/SKILL.md` と関連文書を読み込みます。[Claude の発表](https://claude.com/resources/articles/skills-over-mcp-tasks-and-more)・[Claude Code の対応条件](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers)
+
+入口の `SKILL.md` はMCP固有の読み替えを説明し、固定タグの上流手順書 `cosense-cli.md` に案内します。調査・編集・アップロードの手順は原文を配信します。認証とバージョン不一致にはMCP用手順を使い、そこからCLI版の原文も参照できます。
+
+コネクタの登録画面に説明を入力する場合は「Cosense（旧Scrapbox）のページを検索・閲覧・編集する。」で足ります。操作手順はスキルから取得します。
+
+2026-11-29 時点で、ChatGPT の公式資料が案内する方法はプラグインにスキルを同梱する方式です。カスタム MCP 接続でこの拡張を自動検出するという公式案内は確認できていません。MCP 接続だけでも `guide({ topic: "SKILL.md" })` から同じ本文を読めます。[OpenAI のスキル配布ガイド](https://developers.openai.com/plugins/build/skills)

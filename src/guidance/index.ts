@@ -11,23 +11,26 @@ function upstreamDoc(name: string): string {
   return content
 }
 
-/**
- * guideのtopic名は、上流スキル中のリンク (`[read-page.md](read-page.md)`) と同じ文字列にする。
- * AIがスキルで見た名前をそのまま渡せば引けるので、名前の対応表が要らなくなる。
- *
- * login.md と version-mismatch.md は上流から取り込まず、このサーバー向けに書いたものを
- * 同じ名前で差し替えている。上流スキルからのリンクはそのまま新しい内容に解決される。
- */
-export const GUIDE_TOPICS: Record<string, string> = {
-  'mcp.md': PREAMBLE,
-  'SKILL.md': `${PREAMBLE}\n---\n\n${upstreamDoc('SKILL.md')}`,
+// 原文の相対リンクは同じディレクトリで解決する。CLI 専用の操作だけ MCP 版を入口にする。
+export const SKILL_FILES: Record<string, string> = {
+  'SKILL.md': `---\nname: cosense\ndescription: Cosense（旧Scrapbox）のページを調査・編集するときに使う。\n---\n\n${PREAMBLE}\n`,
+  'cosense-cli.md': upstreamDoc('SKILL.md'),
   'read-page.md': upstreamDoc('read-page.md'),
   'rewrite-page.md': upstreamDoc('rewrite-page.md'),
   'term-pages.md': upstreamDoc('term-pages.md'),
   'edit-page.md': upstreamDoc('edit-page.md'),
   'upload-file.md': upstreamDoc('upload-file.md'),
-  'login.md': LOGIN_DOC,
-  'version-mismatch.md': VERSION_MISMATCH_DOC,
+  'login.md': LOGIN_DOC + '\nCLI版の原文: [cli-login.md](cli-login.md)\n',
+  'version-mismatch.md':
+    VERSION_MISMATCH_DOC +
+    '\nCLI版の原文: [cli-version-mismatch.md](cli-version-mismatch.md)\n',
+  'cli-login.md': upstreamDoc('login.md'),
+  'cli-version-mismatch.md': upstreamDoc('version-mismatch.md'),
+}
+
+const GUIDE_TOPICS: Record<string, string> = {
+  ...SKILL_FILES,
+  'mcp.md': PREAMBLE,
 }
 
 export const GUIDE_TOPIC_NAMES = Object.keys(GUIDE_TOPICS) as [
@@ -45,8 +48,7 @@ export function helpText(command: string): string | undefined {
 
 export function buildInstructions(): string {
   return [
-    'cosense-cli-mcp: Cosenseのページを読み・調べ・編集する。',
-    '操作前に guide({ topic: "SKILL.md" }) と必要な関連文書を読む。ホストが同じ版のcosenseスキルを読込済みなら、代わりに guide({ topic: "mcp.md" }) でMCP固有の補足だけ読む。',
-    '書込・削除はユーザーの明示指示がある時のみ。引数はtoolのinput schema、詳細は help({ command }) を参照。',
+    'Cosense 操作には skill://cosense/SKILL.md を使う。未対応なら guide({ topic: "SKILL.md" })、同じ版の上流スキルを導入済みなら guide({ topic: "mcp.md" }) を読む。',
+    '書き込み・削除はユーザーの明示指示がある時のみ。',
   ].join('\n')
 }

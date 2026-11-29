@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 import { ALLOWED_COMMANDS } from '../cli/executor.js'
-import { CLI_VERSION, SKILL_REF } from '../generated/contract.js'
+import { CLI_VERSION, SKILL_DOCS, SKILL_REF } from '../generated/contract.js'
 import {
   GUIDE_TOPIC_NAMES,
   buildInstructions,
@@ -56,18 +56,28 @@ describe('guide topics', () => {
     expect(skill).toContain('cosense-cli-mcp')
     expect(skill).toContain('help({ command })')
     expect(skill).toContain('guide({ topic:')
-    // 上流本文が続いている事
-    expect(skill).toContain('Cosense Skill 手順書')
+    expect(skill).toContain('(cosense-cli.md)')
+  })
+
+  it('serves every pinned upstream document verbatim', () => {
+    const aliases: Record<string, string> = {
+      'SKILL.md': 'cosense-cli.md',
+      'login.md': 'cli-login.md',
+      'version-mismatch.md': 'cli-version-mismatch.md',
+    }
+    for (const [name, text] of Object.entries(SKILL_DOCS)) {
+      expect(guideTopic(aliases[name] ?? name)).toBe(text)
+    }
   })
 
   it('keeps instructions short and points to the fallback without duplicate loading', () => {
     const instructions = buildInstructions()
     expect(instructions.length).toBeLessThan(500)
     expect(instructions).toContain('guide({ topic: "SKILL.md" })')
-    expect(instructions).toContain('同じ版のcosenseスキルを読込済みなら')
+    expect(instructions).toContain('同じ版の上流スキルを導入済みなら')
     expect(instructions).toContain('guide({ topic: "mcp.md" })')
     expect(instructions).not.toContain('Cosense Skill 手順書')
-    expect(guideTopic('SKILL.md')).toContain('Cosense Skill 手順書')
+    expect(guideTopic('cosense-cli.md')).toContain('Cosense Skill 手順書')
   })
 
   it('provides MCP adaptations even when the host already loaded the skill', () => {

@@ -34,7 +34,11 @@ function runCli(args: string[]): { stdout: string; status: number | null } {
 }
 
 /** MCPでは公開しないが、上流CLIに存在することを意図しているコマンド。 */
-const CLI_ONLY_COMMANDS = ['login'] as const
+const CLI_ONLY_COMMANDS = [
+  'downloadCodeBlock',
+  'downloadTable',
+  'login',
+] as const
 
 function topLevelCommands(help: string): string[] {
   const commandsSection = help.split(/^Commands:\s*$/m)[1]
@@ -82,7 +86,9 @@ describe('cosense-cli contract', () => {
       const { stdout, status } = runCli([tool.name, '--help'])
       expect(status, tool.name).toBe(0)
       const fields = Object.keys((tool.inputSchema as z.ZodObject).shape)
-      const flags = new Set(stdout.match(/--[a-z]+(?:-[a-z]+)*/g) ?? [])
+      const flags = new Set(
+        usageSection(stdout).match(/--[a-z]+(?:-[a-z]+)*/g) ?? [],
+      )
       for (const flag of flags) {
         if (flag === '--help') continue
         // MCPは入力をJSONで受け取り、CLIへstdinで渡す。

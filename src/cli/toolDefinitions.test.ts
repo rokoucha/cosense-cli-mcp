@@ -260,7 +260,7 @@ describe('createToolDefinitions', () => {
     const def = getDefinition('searchFullText')
     const input = def.inputSchema.parse({
       projectUrl: 'https://scrapbox.io/shokai',
-      query: 'design UI',
+      query: '--or',
       or: true,
       sort: 'updated',
     })
@@ -268,10 +268,11 @@ describe('createToolDefinitions', () => {
       command: 'searchFullText',
       args: [
         'https://scrapbox.io/shokai',
-        'design UI',
         '--or',
         '--sort',
         'updated',
+        '--',
+        '--or',
       ],
     })
   })

@@ -36,7 +36,7 @@ docker run -p 3000:3000 \
 
 ## CLIとの対応
 
-v1.18.0までのコマンド追加履歴と現行CLIを照合済み。`login`以外の24コマンドを同名のtoolとして公開しています。
+v1.20.0のCLIのうち24コマンドを同名のtoolとして公開しています。`login`と、ローカルファイルへ保存する`downloadCodeBlock`・`downloadTable`はCLI専用です。
 
 | 機能 | 対応 |
 | --- | --- |

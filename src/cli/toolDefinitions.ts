@@ -136,7 +136,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
     defineTool({
       name: 'browsePage',
       description:
-        '初回は先に guide({ topic: "read-page.md" }) を読む。ページ本文・メタデータ・関連タイトルを取得する。',
+        '閲覧は未読なら先に guide({ topic: "read-page.md" })。ページ本文・メタデータ・関連タイトルを取得する。',
       scope: 'cosense:read',
       destructive: false,
       inputSchema: z.object({ pageUrl }),
@@ -188,7 +188,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
     defineTool({
       name: 'readPage',
       description:
-        '編集アンカー用の全行IDや機械処理用の生JSONを取得する。通常の閲覧・背景調査には browsePage を使う。',
+        '編集用の行ID・生JSONを取得する。閲覧は read-page.md の手順で browsePage を使う。',
       scope: 'cosense:read',
       destructive: false,
       inputSchema: z.object({ pageUrl }),

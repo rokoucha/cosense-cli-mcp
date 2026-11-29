@@ -829,6 +829,11 @@ describe('OAuth + MCP integration', () => {
       })
     }
 
+    expect(tools.find((tool) => tool.name === 'browsePage')).toMatchObject({
+      description: expect.stringContaining(
+        '先に guide({ topic: "read-page.md" })',
+      ),
+    })
     const previewEditTool = tools.find((tool) => tool.name === 'previewEdit')
     expect(previewEditTool?.inputSchema.properties?.['mode']).toMatchObject({
       type: 'string',

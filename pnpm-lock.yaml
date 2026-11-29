@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       '@helpfeel/cosense-cli':
-        specifier: 1.20.0
-        version: 1.20.0
+        specifier: 1.20.1
+        version: 1.20.1
       '@modelcontextprotocol/node':
         specifier: 2.1.2
         version: 2.1.2(@modelcontextprotocol/server@2.4.0)
@@ -381,8 +381,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@helpfeel/cosense-cli@1.20.0':
-    resolution: {integrity: sha512-HRy1+RzFj7kTfs0rTaydXHyg1VXi9F6IJLsuq1k6RPhk8Gu6ng4yNa88nTbSjp7VBtU2BBMDitCYXdHIA02MzA==}
+  '@helpfeel/cosense-cli@1.20.1':
+    resolution: {integrity: sha512-3hQuEpt/sjS9EBd2h59jdieI3LPY406cYXVi+BW0lmDHZfvYxn/MMcks5LO4wZv0Tsqw4Ji7xoUZUKkBktVELg==}
     engines: {node: '>=24'}
     hasBin: true
 
@@ -1304,7 +1304,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@helpfeel/cosense-cli@1.20.0':
+  '@helpfeel/cosense-cli@1.20.1':
     dependencies:
       tsx: 4.23.15
 

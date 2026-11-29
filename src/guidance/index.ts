@@ -48,7 +48,7 @@ export function helpText(command: string): string | undefined {
 
 export function buildInstructions(): string {
   return [
-    'Cosenseの操作前に skill://cosense/SKILL.md を使う。本文が未読なら guide({ topic: "SKILL.md" }) から上流手順書と依頼別の手順を読む。同じ版の上流スキルを導入済みなら guide({ topic: "mcp.md" }) を読む。',
+    'Cosenseの操作前に skill://cosense/SKILL.md を使う。本文が未読なら guide({ topic: "SKILL.md" }) から上流手順書と依頼別の手順を読む。同じ版の上流スキルを導入済みなら補足の guide({ topic: "mcp.md" }) を読む。',
     'ページの閲覧・背景調査は read-page.md に従い、初めて使うtoolは help で確認する。書き込み・削除はユーザーの明示指示がある時のみ。',
   ].join('\n')
 }

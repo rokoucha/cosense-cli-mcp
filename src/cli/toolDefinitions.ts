@@ -176,7 +176,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
     defineTool({
       name: 'browseRelatedPages',
       description:
-        '起点を browsePage で読んだ後、1-hop・2-hop の関連タイトルを調べて深掘り先を選ぶ。',
+        '1-hop・2-hop の関連タイトルを調べる。背景調査では起点本文を読んでから深掘り先を選ぶ。Infobox定義ページではTSV表も返す。',
       scope: 'cosense:read',
       destructive: false,
       inputSchema: z.object({ pageUrl }),
@@ -188,7 +188,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
     defineTool({
       name: 'readPage',
       description:
-        '行ID・pageIdや機械処理用の生JSONを取得する。通常の閲覧・背景調査には browsePage を使う。',
+        '編集アンカー用の全行IDや機械処理用の生JSONを取得する。通常の閲覧・背景調査には browsePage を使う。',
       scope: 'cosense:read',
       destructive: false,
       inputSchema: z.object({ pageUrl }),

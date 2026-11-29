@@ -95,3 +95,5 @@ Claude / Claude Code の Skills over MCP（公開ベータ）では、OAuth 接�
 コネクタの登録画面に説明を入力する場合は「Cosense（旧Scrapbox）のページを検索・閲覧・編集する。」で足ります。操作手順はスキルから取得します。
 
 2026-11-29 時点で、ChatGPT の公式資料が案内する方法はプラグインにスキルを同梱する方式です。カスタム MCP 接続でこの拡張を自動検出するという公式案内は確認できていません。MCP 接続だけでも `guide({ topic: "SKILL.md" })` から同じ本文を読めます。[OpenAI のスキル配布ガイド](https://developers.openai.com/plugins/build/skills)
+
+本番の取得状況は `http_request` ログの `skillDocument` で確認できます。`resources/read` または `guide` で配信した文書の名前（例: `read-page.md`）を記録します。クライアントがキャッシュした文書を再利用した場合は、新しい取得ログは発生しません。

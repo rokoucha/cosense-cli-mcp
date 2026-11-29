@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHmac, randomUUID } from 'node:crypto'
 import type { NextFunction, Request, Response } from 'express'
 import type { Env } from '../config/env.js'
@@ -14,6 +15,7 @@ export interface RequestLogEvent {
   subjectHash?: string
   rpcMethod?: string
   rpcToolName?: string
+  skillDocument?: string
 }
 
 /** JSON-RPC本文から、内容を漏らさずルーティング情報だけを取り出す。 */
@@ -56,6 +58,14 @@ function log(event: object): void {
   console.log(JSON.stringify(event))
 }
 
+// 文書名は要求本文から推測せず、登録済み文書を読み出したハンドラから受け取る。
+const servedDocument = new AsyncLocalStorage<{ name?: string }>()
+
+export function recordServedSkillDocument(name: string): void {
+  const document = servedDocument.getStore()
+  if (document) document.name = name
+}
+
 export function requestLoggingMiddleware(env: Env) {
   return (req: AuthedRequest, res: Response, next: NextFunction): void => {
     const requestId = randomUUID()
@@ -63,6 +73,7 @@ export function requestLoggingMiddleware(env: Env) {
     ;(req as Request & { requestId?: string }).requestId = requestId
     res.setHeader('X-Request-Id', requestId)
 
+    const document: { name?: string } = {}
     res.on('finish', () => {
       const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000
       const auth = req.auth
@@ -76,6 +87,12 @@ export function requestLoggingMiddleware(env: Env) {
         httpStatus: res.statusCode,
         durationMs: Math.round(durationMs),
         ...rpc,
+        ...(document.name &&
+        res.statusCode === 200 &&
+        (rpc.rpcMethod === 'resources/read' ||
+          (rpc.rpcMethod === 'tools/call' && rpc.rpcToolName === 'guide'))
+          ? { skillDocument: document.name }
+          : {}),
         ...(auth?.clientId !== undefined ? { clientId: auth.clientId } : {}),
         ...(typeof subject === 'string'
           ? { subjectHash: hashSubject(env, subject) }
@@ -83,7 +100,7 @@ export function requestLoggingMiddleware(env: Env) {
       } satisfies RequestLogEvent)
     })
 
-    next()
+    servedDocument.run(document, next)
   }
 }
 

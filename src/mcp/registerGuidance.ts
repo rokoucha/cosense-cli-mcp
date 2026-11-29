@@ -12,15 +12,28 @@ import {
   helpText,
 } from '../guidance/index.js'
 
-const skills = await SkillsExtension.load(
-  memorySkillFiles(
-    Object.fromEntries(
-      Object.entries(SKILL_FILES).map(([name, content]) => [
-        `cosense/${name}`,
-        content,
-      ]),
-    ),
+import { recordServedSkillDocument } from '../http/logging.js'
+
+const files = memorySkillFiles(
+  Object.fromEntries(
+    Object.entries(SKILL_FILES).map(([name, content]) => [
+      `cosense/${name}`,
+      content,
+    ]),
   ),
+)
+const skills = await SkillsExtension.load(
+  {
+    list: files.list,
+    async read(path) {
+      const bytes = await files.read(path)
+      const name = Object.keys(SKILL_FILES).find(
+        (topic) => path === `cosense/${topic}`,
+      )
+      if (name) recordServedSkillDocument(name)
+      return bytes
+    },
+  },
   { strict: true },
 )
 
@@ -61,6 +74,7 @@ export function registerGuidance(server: McpServer): void {
           ],
         }
       }
+      recordServedSkillDocument(topic)
       return {
         structuredContent: { text: content },
         content: [{ type: 'text', text: content }],
@@ -98,15 +112,18 @@ export function registerGuidance(server: McpServer): void {
       `guide-${topic}`,
       `cosense://guide/${topic}`,
       { description: `スキル: ${topic}`, mimeType: 'text/markdown' },
-      (uri) => ({
-        contents: [
-          {
-            uri: uri.href,
-            mimeType: 'text/markdown',
-            text: guideTopic(topic) as string,
-          },
-        ],
-      }),
+      (uri) => {
+        recordServedSkillDocument(topic)
+        return {
+          contents: [
+            {
+              uri: uri.href,
+              mimeType: 'text/markdown',
+              text: guideTopic(topic) as string,
+            },
+          ],
+        }
+      },
     )
   }
 

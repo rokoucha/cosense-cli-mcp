@@ -515,7 +515,7 @@ describe('OAuth + MCP integration', () => {
     accessToken: string,
     body: unknown,
     headers: Record<string, string> = {},
-  ): Promise<{ status: number; json: any }> {
+  ): Promise<{ status: number; json: any; requestId: string | null }> {
     const res = await fetch(`${baseUrl}/mcp`, {
       method: 'POST',
       headers: {
@@ -527,45 +527,113 @@ describe('OAuth + MCP integration', () => {
       body: JSON.stringify(body),
     })
     const json = res.status === 204 ? undefined : await res.json()
-    return { status: res.status, json }
+    return {
+      status: res.status,
+      json,
+      requestId: res.headers.get('x-request-id'),
+    }
   }
+
+  async function callModernMcp(
+    token: string,
+    method: string,
+    params: {
+      uri?: string
+      name?: string
+      arguments?: Record<string, string>
+    } = {},
+  ) {
+    const version = '2026-07-28'
+    return callMcp(
+      token,
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method,
+        params: {
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': version,
+            'io.modelcontextprotocol/clientInfo': {
+              name: 'test',
+              version: '1',
+            },
+            'io.modelcontextprotocol/clientCapabilities': {},
+          },
+          ...params,
+        },
+      },
+      {
+        'MCP-Protocol-Version': version,
+        'Mcp-Method': method,
+        ...(method === 'resources/read' ? { 'Mcp-Name': params.uri! } : {}),
+        ...(method === 'tools/call' ? { 'Mcp-Name': params.name! } : {}),
+      },
+    )
+  }
+
+  it.each(['modern', 'legacy'])(
+    'logs only served document names over %s MCP',
+    async (era) => {
+      const token = await getAccessToken('cosense:read')
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+      const resource = (uri: string) => ({
+        method: 'resources/read',
+        params: { uri },
+      })
+      const tool = (name: string, args: Record<string, string>) => ({
+        method: 'tools/call',
+        params: { name, arguments: args },
+      })
+      const cases = [
+        [resource('skill://cosense/read-page.md'), 'read-page.md'],
+        [resource('cosense://guide/edit-page.md'), 'edit-page.md'],
+        [tool('guide', { topic: 'mcp.md' }), 'mcp.md'],
+        [resource('skill://cosense/read-page.md?private-marker'), undefined],
+        [tool('guide', { topic: 'private-marker' }), undefined],
+        [resource('cosense://help/browsePage'), undefined],
+        [tool('help', { command: 'browsePage' }), undefined],
+        [{ method: 'skills/list' }, undefined],
+      ] as const
+      try {
+        const calls = await Promise.all(
+          cases.map(async ([body, expected], index) => {
+            const res =
+              era === 'modern'
+                ? await callModernMcp(
+                    token,
+                    body.method,
+                    'params' in body ? body.params : {},
+                  )
+                : await callMcp(token, {
+                    jsonrpc: '2.0',
+                    id: index + 1,
+                    ...body,
+                  })
+            return { id: res.requestId, expected }
+          }),
+        )
+        const events = log.mock.calls.map(([line]) => JSON.parse(String(line)))
+        for (const { id, expected } of calls) {
+          const event = events.find(
+            (e) => e.event === 'http_request' && e.requestId === id,
+          )
+          expect(event).toBeDefined()
+          expect(event.skillDocument).toBe(expected)
+        }
+        expect(JSON.stringify(events)).not.toContain('private-marker')
+      } finally {
+        log.mockRestore()
+      }
+    },
+  )
 
   it('discovers and reads the Cosense skill over MCP 2026-07-28', async () => {
     const token = await getAccessToken('cosense:read')
-    const version = '2026-07-28'
     async function rpc(
       method: string,
-      params: {
-        uri?: string
-        name?: string
-        arguments?: Record<string, string>
-      } = {},
+      params?: Parameters<typeof callModernMcp>[2],
     ) {
-      const response = await callMcp(
-        token,
-        {
-          jsonrpc: '2.0',
-          id: 1,
-          method,
-          params: {
-            _meta: {
-              'io.modelcontextprotocol/protocolVersion': version,
-              'io.modelcontextprotocol/clientInfo': {
-                name: 'test',
-                version: '1',
-              },
-              'io.modelcontextprotocol/clientCapabilities': {},
-            },
-            ...params,
-          },
-        },
-        {
-          'MCP-Protocol-Version': version,
-          'Mcp-Method': method,
-          ...(method === 'resources/read' ? { 'Mcp-Name': params.uri! } : {}),
-          ...(method === 'tools/call' ? { 'Mcp-Name': params.name! } : {}),
-        },
-      )
+      const response = await callModernMcp(token, method, params)
       expect(response.json.error).toBeUndefined()
       return response.json.result
     }

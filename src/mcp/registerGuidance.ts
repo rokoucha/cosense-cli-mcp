@@ -40,7 +40,8 @@ export function registerGuidance(server: McpServer): void {
   server.registerTool(
     'guide',
     {
-      description: '指定したCosenseガイドを読む',
+      description:
+        'Cosenseの操作手順を読む。閲覧・背景調査は read-page.md、入口は SKILL.md。',
       inputSchema: z.object({
         topic: z.enum(GUIDE_TOPIC_NAMES),
       }),

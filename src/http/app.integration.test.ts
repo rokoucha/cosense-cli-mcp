@@ -591,6 +591,8 @@ describe('OAuth + MCP integration', () => {
     expect(skills).toHaveLength(1)
     const [skill] = skills
     expect(skill.frontmatter.name).toBe('cosense')
+    expect(skill.frontmatter.description).toContain('ページを読む')
+    expect(skill.frontmatter.description).toContain('関連ページ')
     expect(skill.uri).toBe('skill://cosense/SKILL.md')
     expect((await rpc('skills/get', { uri: skill.uri })).skill).toEqual(skill)
     expect(

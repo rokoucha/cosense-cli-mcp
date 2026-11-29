@@ -13,7 +13,7 @@ function upstreamDoc(name: string): string {
 
 // 原文の相対リンクは同じディレクトリで解決する。CLI 専用の操作だけ MCP 版を入口にする。
 export const SKILL_FILES: Record<string, string> = {
-  'SKILL.md': `---\nname: cosense\ndescription: Cosense（旧Scrapbox）のページを調査・編集するときに使う。\n---\n\n${PREAMBLE}\n`,
+  'SKILL.md': `---\nname: cosense\ndescription: Cosense（旧Scrapbox）のページを読む・調べる・編集する依頼に使う。scrapbox.io・cosen.se のURL、関連ページをたどる背景調査を含む。\n---\n\n${PREAMBLE}\n`,
   'cosense-cli.md': upstreamDoc('SKILL.md'),
   'read-page.md': upstreamDoc('read-page.md'),
   'rewrite-page.md': upstreamDoc('rewrite-page.md'),
@@ -48,7 +48,7 @@ export function helpText(command: string): string | undefined {
 
 export function buildInstructions(): string {
   return [
-    'Cosense 操作には skill://cosense/SKILL.md を使う。未対応なら guide({ topic: "SKILL.md" })、同じ版の上流スキルを導入済みなら guide({ topic: "mcp.md" }) を読む。',
-    '書き込み・削除はユーザーの明示指示がある時のみ。',
+    'Cosenseの操作前に skill://cosense/SKILL.md を使う。本文が未読なら guide({ topic: "SKILL.md" }) から上流手順書と依頼別の手順を読む。同じ版の上流スキルを導入済みなら補足の guide({ topic: "mcp.md" }) を読む。',
+    'ページの閲覧・背景調査は read-page.md に従い、初めて使うtoolは help で確認する。書き込み・削除はユーザーの明示指示がある時のみ。',
   ].join('\n')
 }

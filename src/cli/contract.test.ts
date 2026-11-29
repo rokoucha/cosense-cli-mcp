@@ -89,6 +89,9 @@ describe('cosense-cli contract', () => {
       const flags = new Set(
         usageSection(stdout).match(/--[a-z]+(?:-[a-z]+)*/g) ?? [],
       )
+      for (const option of stdout.matchAll(/^ +(--[a-z]+(?:-[a-z]+)*)\b/gm)) {
+        flags.add(option[1] as string)
+      }
       for (const flag of flags) {
         if (flag === '--help') continue
         // MCPは入力をJSONで受け取り、CLIへstdinで渡す。

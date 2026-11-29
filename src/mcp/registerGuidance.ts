@@ -1,8 +1,28 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import type { McpServer, CallToolResult } from '@modelcontextprotocol/server'
+import {
+  SkillsExtension,
+  memorySkillFiles,
+} from '@modelcontextprotocol/server/ext/skills'
 import { z } from 'zod'
 import { ALLOWED_COMMANDS } from '../cli/executor.js'
-import { GUIDE_TOPIC_NAMES, guideTopic, helpText } from '../guidance/index.js'
+import {
+  SKILL_FILES,
+  GUIDE_TOPIC_NAMES,
+  guideTopic,
+  helpText,
+} from '../guidance/index.js'
+
+const skills = await SkillsExtension.load(
+  memorySkillFiles(
+    Object.fromEntries(
+      Object.entries(SKILL_FILES).map(([name, content]) => [
+        `cosense/${name}`,
+        content,
+      ]),
+    ),
+  ),
+  { strict: true },
+)
 
 const textOutputSchema = z.object({
   text: z.string().describe('ガイドまたはhelpの本文'),
@@ -16,17 +36,13 @@ const textOutputSchema = z.object({
  * PATが失効している時でも login.md を引けるようにしておくのが狙い。
  */
 export function registerGuidance(server: McpServer): void {
+  skills.attach(server)
   server.registerTool(
     'guide',
     {
-      description:
-        'Cosenseスキルをホスト経由で読めない場合の互換ガイド。最初にSKILL.mdを読む。ホストが読込済みの文書は再取得しない',
+      description: '指定したCosenseガイドを読む',
       inputSchema: z.object({
-        topic: z
-          .enum(GUIDE_TOPIC_NAMES)
-          .describe(
-            'スキルの名前。スキル中のリンク (例: [read-page.md](read-page.md)) と同じ文字列を渡す',
-          ),
+        topic: z.enum(GUIDE_TOPIC_NAMES),
       }),
       outputSchema: textOutputSchema,
       annotations: { readOnlyHint: true, destructiveHint: false },
@@ -54,8 +70,7 @@ export function registerGuidance(server: McpServer): void {
   server.registerTool(
     'help',
     {
-      description:
-        'toolの引数・戻り値の形式・HTTPエラーの意味を読む。スキルが --help を読めと指示している箇所で使う',
+      description: '指定したtoolの引数・戻り値・HTTPエラーを調べる',
       inputSchema: z.object({
         command: z.enum(ALLOWED_COMMANDS).describe('対象のtool名'),
       }),

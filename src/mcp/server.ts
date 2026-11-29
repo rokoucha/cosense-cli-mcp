@@ -1,6 +1,5 @@
 import { createRequire } from 'node:module'
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
+import { McpServer } from '@modelcontextprotocol/server'
 import { CliExecutor } from '../cli/executor.js'
 import { createToolDefinitions } from '../cli/toolDefinitions.js'
 import type { Env } from '../config/env.js'
@@ -26,11 +25,4 @@ export function createMcpServer(env: Env, executor: CliExecutor): McpServer {
   registerTools(server, definitions, executor, env)
   registerGuidance(server)
   return server
-}
-
-export function createStatelessTransport(): StreamableHTTPServerTransport {
-  return new StreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-    enableJsonResponse: true,
-  })
 }

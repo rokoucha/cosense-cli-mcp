@@ -1,8 +1,14 @@
+import {
+  toNodeHandler,
+  toWebRequest,
+  NodeStreamableHTTPServerTransport,
+} from '@modelcontextprotocol/node'
+import { createMcpHandler, isLegacyRequest } from '@modelcontextprotocol/server'
 import express from 'express'
 import type { Express, NextFunction, Request, Response } from 'express'
 import { CliExecutor } from '../cli/executor.js'
 import type { Env } from '../config/env.js'
-import { createMcpServer, createStatelessTransport } from '../mcp/server.js'
+import { createMcpServer } from '../mcp/server.js'
 import {
   createBearerAuthMiddleware,
   type AuthedRequest,
@@ -42,21 +48,32 @@ export function createApp(env: Env): Express {
 
   const bearerAuth = createBearerAuthMiddleware(env)
 
-  // Streamable HTTPはstateless (sessionIdGenerator: undefined) で運用するため、
-  // McpServer/Transportともにrequestごとに新規生成する(公式ドキュメント記載のstatelessパターン)。
+  const modernHandler = toNodeHandler(
+    createMcpHandler(() => createMcpServer(env, executor), {
+      legacy: 'reject',
+      maxRequestBodySize: env.limits.maxRequestBodyBytes,
+    }),
+  )
+
+  // 旧クライアントにも従来どおり単一の JSON レスポンスを返す。
   async function handleMcpRequest(
     req: AuthedRequest,
     res: Response,
-    parsedBody?: unknown,
-  ): Promise<void> {
+    body?: unknown,
+  ) {
+    if (!(await isLegacyRequest(await toWebRequest(req, body), body))) {
+      return modernHandler(req, res, body)
+    }
     const server = createMcpServer(env, executor)
-    const transport = createStatelessTransport()
+    const transport = new NodeStreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+      enableJsonResponse: true,
+    })
     res.on('close', () => {
-      void transport.close()
       void server.close()
     })
     await server.connect(transport)
-    await transport.handleRequest(req, res, parsedBody)
+    await transport.handleRequest(req, res, body)
   }
 
   app.post(

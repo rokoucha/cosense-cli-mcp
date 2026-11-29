@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { existsSync } from 'node:fs'
 import type { Server } from 'node:http'
@@ -5,6 +6,7 @@ import { createServer } from 'node:http'
 import { dirname } from 'node:path'
 import { PassThrough, Writable } from 'node:stream'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { SKILL_FILES } from '../guidance/index.js'
 import { computeS256Challenge } from '../oauth/pkce.js'
 import { buildTestEnv } from '../test/envFixture.js'
 
@@ -512,6 +514,7 @@ describe('OAuth + MCP integration', () => {
   async function callMcp(
     accessToken: string,
     body: unknown,
+    headers: Record<string, string> = {},
   ): Promise<{ status: number; json: any }> {
     const res = await fetch(`${baseUrl}/mcp`, {
       method: 'POST',
@@ -519,12 +522,94 @@ describe('OAuth + MCP integration', () => {
         'Content-Type': 'application/json',
         Accept: 'application/json, text/event-stream',
         Authorization: `Bearer ${accessToken}`,
+        ...headers,
       },
       body: JSON.stringify(body),
     })
     const json = res.status === 204 ? undefined : await res.json()
     return { status: res.status, json }
   }
+
+  it('discovers and reads the Cosense skill over MCP 2026-07-28', async () => {
+    const token = await getAccessToken('cosense:read')
+    const version = '2026-07-28'
+    async function rpc(
+      method: string,
+      params: {
+        uri?: string
+        name?: string
+        arguments?: Record<string, string>
+      } = {},
+    ) {
+      const response = await callMcp(
+        token,
+        {
+          jsonrpc: '2.0',
+          id: 1,
+          method,
+          params: {
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': version,
+              'io.modelcontextprotocol/clientInfo': {
+                name: 'test',
+                version: '1',
+              },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+            ...params,
+          },
+        },
+        {
+          'MCP-Protocol-Version': version,
+          'Mcp-Method': method,
+          ...(method === 'resources/read' ? { 'Mcp-Name': params.uri! } : {}),
+          ...(method === 'tools/call' ? { 'Mcp-Name': params.name! } : {}),
+        },
+      )
+      expect(response.json.error).toBeUndefined()
+      return response.json.result
+    }
+    expect(
+      (await rpc('server/discover')).capabilities.extensions,
+    ).toHaveProperty(['io.modelcontextprotocol/skills'])
+    const page = await rpc('tools/call', {
+      name: 'browsePage',
+      arguments: {
+        pageUrl: 'https://scrapbox.io/shokai/foo/bar',
+      },
+    })
+    expect(page.structuredContent.text).toContain('Test Page')
+    const denied = await rpc('tools/call', {
+      name: 'submitEdit',
+      arguments: {
+        projectUrl: 'https://scrapbox.io/shokai',
+        previewId: 'preview-1',
+      },
+    })
+    expect(denied.content[0].text).toContain('forbidden')
+    const { skills } = await rpc('skills/list')
+    expect(skills).toHaveLength(1)
+    const [skill] = skills
+    expect(skill.frontmatter.name).toBe('cosense')
+    expect(skill.uri).toBe('skill://cosense/SKILL.md')
+    expect((await rpc('skills/get', { uri: skill.uri })).skill).toEqual(skill)
+    expect(
+      skill.resources.map((file: { uri: string }) => file.uri).sort(),
+    ).toEqual(
+      Object.keys(SKILL_FILES)
+        .map((name) => `skill://cosense/${name}`)
+        .sort(),
+    )
+    for (const file of skill.resources) {
+      const { contents } = await rpc('resources/read', { uri: file.uri })
+      const text = contents[0].text
+      expect(Buffer.byteLength(text)).toBe(file.size)
+      expect('sha256:' + createHash('sha256').update(text).digest('hex')).toBe(
+        file.digest,
+      )
+      if (file.uri === skill.uri) expect(text).toMatch(/^---\r?\n/)
+    }
+  })
 
   it('lists and calls tools over Streamable HTTP with a valid access token', async () => {
     const accessToken = await getAccessToken('cosense:read')
@@ -842,7 +927,7 @@ describe('OAuth + MCP integration', () => {
       },
     })
     expect(init.status).toBe(200)
-    expect(init.json.result.instructions).toContain('cosense-cli-mcp')
+    expect(init.json.result.instructions).toContain('skill://cosense/SKILL.md')
     expect(init.json.result.instructions).toContain(
       'guide({ topic: "SKILL.md" })',
     )

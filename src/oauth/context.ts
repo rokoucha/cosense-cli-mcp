@@ -1,4 +1,4 @@
-import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js'
+import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { NextFunction, Request, Response } from 'express'
 import type { Env } from '../config/env.js'
 import { JweVerificationError, verifyAccessToken } from './jwe.js'

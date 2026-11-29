@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import type { McpServer } from '@modelcontextprotocol/server'
+import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { AnyToolDefinition } from '../cli/toolDefinitions.js'
 import { rewriteCliGuidance } from '../cli/cliMessage.js'
@@ -83,7 +83,7 @@ export function registerTools(
         },
       },
       async (args, extra): Promise<CallToolResult> => {
-        const authInfo = extra.authInfo
+        const authInfo = extra.http?.authInfo
         if (!authInfo) {
           return errorResult('unauthorized: missing access token')
         }
@@ -125,7 +125,7 @@ export function registerTools(
               invocation.stdin === undefined
                 ? 0
                 : Buffer.byteLength(invocation.stdin, 'utf8'),
-            abortRequested: extra.signal.aborted,
+            abortRequested: extra.mcpReq.signal.aborted,
           })
           let result
           try {
@@ -140,7 +140,7 @@ export function registerTools(
               maxStdinBytes: env.cli.maxStdinBytes,
               maxStdoutBytes: env.cli.maxStdoutBytes,
               maxStderrBytes: env.cli.maxStderrBytes,
-              signal: extra.signal,
+              signal: extra.mcpReq.signal,
             })
           } catch (error) {
             if (error instanceof CliStdinTooLargeError) {
@@ -165,7 +165,7 @@ export function registerTools(
             stderrTruncated: result.stderrTruncated,
             stdoutBytes: Buffer.byteLength(result.stdout, 'utf8'),
             stderrBytes: Buffer.byteLength(result.stderr, 'utf8'),
-            abortRequested: extra.signal.aborted,
+            abortRequested: extra.mcpReq.signal.aborted,
           })
 
           // 一時ファイルのパスはサーバーの内部構造でしかないので、PATと同じく伏せる。

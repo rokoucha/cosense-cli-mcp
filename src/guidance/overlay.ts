@@ -13,36 +13,14 @@ import {
 
 export const PREAMBLE = `# このサーバー (cosense-cli-mcp) について
 
-以下はCosense公式CLI \`@helpfeel/cosense-cli\` (v${CLI_VERSION}) に同梱されているAgent Skillを、
-そのまま取り込んだものである。原文はCLIをshellから実行する前提で書かれているが、このサーバーは
-同じ機能をMCP toolとして公開している。読み替えに必要なのは以下だけで、あとは原文どおりに動けばよい。
+Cosense CLI v${CLI_VERSION} の [上流手順書](cosense-cli.md) と、依頼に対応する手順を読んでから操作する。同じ版を読込済みなら再取得は不要。CLIの実行・認証に関する記述は以下のMCP手順を優先する。
 
-- \`cosense <command> <args...>\` は同名のMCP toolに対応する。引数はJSONのフィールドとして渡す
-  (位置引数・フラグ・stdinの区別は無い)。正確な入力形式は各toolのinput schemaが持っている
-- \`cosense <command> --help\` は \`help({ command })\` で読める。スキルが「使う前にhelpを読め」と
-  指示している箇所では、このtoolを使う
-- スキル中の相対リンク (例: \`[read-page.md](read-page.md)\`) は、そのファイル名をそのまま
-  \`guide({ topic: "read-page.md" })\` に渡せば読める。ホストが同じ文書を提供している場合は
-  ホストのスキル読込機能を使い、読込済みの文書はguideで重ねて読まない
-- スキルやhelpには、このサーバーが公開していないコマンドも載っている。
-  実際に使えるものはtool一覧が正
-- shellでのクォート、stdinへのpipe、\`--input-file\` に関する記述は、tool呼び出しには
-  当てはまらないので無視してよい
-- CLIのインストール・更新は不要。全コマンドはtool一覧、バージョンはこの文書の
-  CLI versionを参照する。\`npm install\` や \`cosense --version\` を実行する必要は無い
-- 認証はユーザーのPATをOAuth経由で受け取る。CLIのローカル設定・Service Accountの
-  セットアップは提供しない。\`--project\` を渡しても認証方式はPATのまま
-- \`uploadFile\` はローカルパスの代わりに \`fileName\` とBase64の \`data\` を受け取る。
-  \`downloadFile\` はPNG/JPEG/GIF/WebPを画像として返す。既定は縮小版で、原本は
-  \`thumbnail: false\`。画像以外の抽出済みテキストは \`readFileInfo\` で読む
-- 画像はtool結果に直接含まれ、保存先パスは提供しない。「保存したファイルをsubagentに
-  読ませる」手順は利用可能な画像入力・委譲機能がある場合だけ適用し、無ければ直接読む。
-  Haiku/Sonnet等のモデル名は必須条件ではなく、利用できるモデルの画像対応能力で判断する
-- Gyazo画像の取得はこのサーバーの機能外。ホストの外部URL・画像取得機能があれば使い、
-  無ければ画像を確認できなかった事を明示する
-
-スキル中でユーザーへの確認 (AskUserQuestion) を求めている箇所は、ユーザーに問いかける手段が
-あるならそうする。無ければスキルが規定するデフォルトを採用してそのまま進む。
+- CLIのインストール・更新は不要。MCPで使える操作は接続先のtool一覧で確認する。同名のtoolを使い、引数はinput schemaに従い、shellのクォート・pipe・stdin・\`--input-file\` は使わない。CLIの \`<command> --help\` は \`help({ command })\` を読む。
+- 相対リンクは必要な文書だけ開く。ホストで開けない場合は \`guide({ topic: "read-page.md" })\` のようにファイル名を渡す。
+- 認証はプロジェクト指定時もOAuth経由のPATを使う。認証や互換性の問題にはこのサーバーの [login.md](login.md)・[version-mismatch.md](version-mismatch.md) を使う。別途導入したスキルからは同名のtopicをguideで取得する。
+- アップロードは \`fileName\` とBase64の \`data\` を渡す。PNG/JPEG/GIF/WebPのダウンロードは既定で縮小版（原本は \`thumbnail: false\`）。画像は結果に含まれ、保存先パスは提供しない。ホストの画像入力で読み、必要に応じて画像対応モデルに委譲する。画像以外の抽出テキストは \`readFileInfo\` で読む。
+- Gyazo画像の取得はこのサーバーの機能外。ホストで取得できない場合は未確認と伝える。
+- AskUserQuestion はホストでユーザーに質問する。質問できない場合は手順書の既定値に従う。
 
 上流スキルの著作権は Helpfeel Inc. にあり、ライセンスは ${SKILL_LICENSE_ID}。
 取得元: https://github.com/helpfeel/cosense-cli (${SKILL_REF})

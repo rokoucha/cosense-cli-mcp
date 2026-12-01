@@ -19,6 +19,7 @@ export function buildTestEnv(overrides: Partial<Env> = {}): Env {
       maxStderrBytes: 1024 * 1024,
     },
     limits: {
+      maxUploadBytes: 8 * 1024 * 1024,
       maxRequestBodyBytes: 1024 * 1024,
       maxPreviewEditOps: 1000,
       listPagesMaxLimit: 1000,

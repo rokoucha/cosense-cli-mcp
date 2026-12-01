@@ -32,6 +32,7 @@ export interface Env {
     maxStderrBytes: number
   }
   limits: {
+    maxUploadBytes: number
     maxRequestBodyBytes: number
     maxPreviewEditOps: number
     listPagesMaxLimit: number
@@ -213,6 +214,7 @@ export function loadEnv(): Env {
       maxStderrBytes: readIntEnv('CLI_MAX_STDERR_BYTES', 1 * 1024 * 1024),
     },
     limits: {
+      maxUploadBytes: readIntEnv('MAX_UPLOAD_BYTES', 8 * 1024 * 1024),
       maxRequestBodyBytes: readIntEnv(
         'MAX_REQUEST_BODY_BYTES',
         1 * 1024 * 1024,

@@ -50,7 +50,8 @@ MCPでの違い:
 
 - 認証はOAuthで受け取ったPATを使用。`login`やローカル設定、Service Accountのセットアップは提供しません。
 - `previewEdit`の入力はJSONからstdinに渡すため、`--input-file`は不要です。
-- アップロードはファイル名とBase64を受け取り、ダウンロードはPNG/JPEG/GIF/WebPを画像として返します。画像以外は`readFileInfo`の抽出済みテキストを使用します。既定ではJPEG/PNGの縮小版を要求します。縮小版が未生成なら `thumbnail: false` で原本を取得できます。
+- アップロードはファイル名とBase64を受け取ります。元ファイルの上限は既定8 MiB（`MAX_UPLOAD_BYTES`）です。他のツールのHTTP本文は従来どおり既定1 MiBです。
+- ダウンロードはPNG/JPEG/GIF/WebPを画像として返します。画像以外は`readFileInfo`の抽出済みテキストを使用します。既定ではJPEG/PNGの縮小版を要求します。縮小版が未生成なら `thumbnail: false` で原本を取得できます。
 - 許可origin・HTTPS・入力サイズ・実行時間・出力サイズの制限があります。`listPages.limit`は1以上、設定上限以下です。
 - スキルとhelpは依存CLIのタグからビルド時に取得します。CLIのコマンド一覧・引数・オプションとMCPの対応は契約テストで検証します。
 

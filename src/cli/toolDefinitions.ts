@@ -248,7 +248,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
           .boolean()
           .optional()
           .describe(
-            '縮小版を取得する(既定: true)。原本の解像度が要る時だけfalseにする。サイズ上限を超えると画像を返せない',
+            'JPEG/PNGの縮小版を要求する(既定: true)。縮小版が未生成の時や原本が必要な時はfalseにする。サイズ上限を超えると画像を返せない',
           ),
       }),
       build: (input, outputPath) => {

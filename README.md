@@ -36,7 +36,7 @@ docker run -p 3000:3000 \
 
 ## CLIとの対応
 
-v1.20.0のCLIのうち24コマンドを同名のtoolとして公開しています。`login`と、ローカルファイルへ保存する`downloadCodeBlock`・`downloadTable`はCLI専用です。
+CLIのうち24コマンドを同名のtoolとして公開しています。`login`と、ローカルファイルへ保存する`downloadCodeBlock`・`downloadTable`はCLI専用です。
 
 | 機能 | 対応 |
 | --- | --- |
@@ -50,7 +50,7 @@ MCPでの違い:
 
 - 認証はOAuthで受け取ったPATを使用。`login`やローカル設定、Service Accountのセットアップは提供しません。
 - `previewEdit`の入力はJSONからstdinに渡すため、`--input-file`は不要です。
-- アップロードはファイル名とBase64を受け取り、ダウンロードはPNG/JPEG/GIF/WebPを画像として返します。画像以外は`readFileInfo`の抽出済みテキストを使用します。ダウンロードの既定は縮小版です。
+- アップロードはファイル名とBase64を受け取り、ダウンロードはPNG/JPEG/GIF/WebPを画像として返します。画像以外は`readFileInfo`の抽出済みテキストを使用します。既定ではJPEG/PNGの縮小版を要求します。縮小版が未生成なら `thumbnail: false` で原本を取得できます。
 - 許可origin・HTTPS・入力サイズ・実行時間・出力サイズの制限があります。`listPages.limit`は1以上、設定上限以下です。
 - スキルとhelpは依存CLIのタグからビルド時に取得します。CLIのコマンド一覧・引数・オプションとMCPの対応は契約テストで検証します。
 

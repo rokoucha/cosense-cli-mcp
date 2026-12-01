@@ -74,11 +74,9 @@ function base64FileSchema(maxBytes: number) {
   return z
     .string()
     .max(Math.ceil(maxBytes / 3) * 4)
-    .regex(
-      /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/,
-      'must be valid base64',
-    )
-    .refine((value) => Buffer.from(value, 'base64').length <= maxBytes, {
+    .regex(/^[A-Za-z0-9+/]*={0,2}$/, 'must be valid base64')
+    .refine((value) => value.length % 4 === 0, 'must be valid base64')
+    .refine((value) => Buffer.byteLength(value, 'base64') <= maxBytes, {
       message: `decoded file must not exceed ${maxBytes} bytes`,
     })
 }
@@ -459,8 +457,8 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
   const uploadFileInputSchema = z.object({
     projectUrl,
     fileName: fileNameSchema.describe('元のファイル名（パスではなく名前のみ）'),
-    data: base64FileSchema(env.cli.maxStdinBytes).describe(
-      `ファイル本体のBase64表現（最大${env.cli.maxStdinBytes} bytes）`,
+    data: base64FileSchema(env.limits.maxUploadBytes).describe(
+      `ファイル本体のBase64表現（最大${env.limits.maxUploadBytes} bytes）`,
     ),
     contentType: z
       .string()

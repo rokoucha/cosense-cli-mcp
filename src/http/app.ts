@@ -14,7 +14,7 @@ import {
   type AuthedRequest,
 } from '../oauth/context.js'
 import { createOAuthRouter } from '../oauth/routes.js'
-import { requestLoggingMiddleware } from './logging.js'
+import { extractRpcLogFields, requestLoggingMiddleware } from './logging.js'
 
 function securityHeaders(
   _req: Request,
@@ -48,10 +48,13 @@ export function createApp(env: Env): Express {
 
   const bearerAuth = createBearerAuthMiddleware(env)
 
+  const maxUploadRequestBytes =
+    env.limits.maxRequestBodyBytes +
+    4 * Math.ceil(env.limits.maxUploadBytes / 3)
   const modernHandler = toNodeHandler(
     createMcpHandler(() => createMcpServer(env, executor), {
       legacy: 'reject',
-      maxRequestBodySize: env.limits.maxRequestBodyBytes,
+      maxRequestBodySize: maxUploadRequestBytes,
     }),
   )
 
@@ -76,12 +79,36 @@ export function createApp(env: Env): Express {
     await transport.handleRequest(req, res, body)
   }
 
+  const parseBody = express.json({ limit: env.limits.maxRequestBodyBytes })
+  const parseUploadBody = express.json({
+    limit: maxUploadRequestBytes,
+    verify: (_req, res, buffer) => {
+      const response = res as Response
+      response.locals.bodyBytes = buffer.length
+    },
+  })
   app.post(
     '/mcp',
-    express.json({ limit: env.limits.maxRequestBodyBytes }),
     bearerAuth,
+    (req: AuthedRequest, res, next) => {
+      const parser = req.auth?.scopes.includes('cosense:write')
+        ? parseUploadBody
+        : parseBody
+      parser(req, res, next)
+    },
     async (req: AuthedRequest, res: Response, next: NextFunction) => {
       try {
+        if (res.locals.bodyBytes > env.limits.maxRequestBodyBytes) {
+          const data = req.body?.params?.arguments?.data
+          if (
+            extractRpcLogFields(req.body).rpcToolName !== 'uploadFile' ||
+            typeof data !== 'string' ||
+            res.locals.bodyBytes - data.length > env.limits.maxRequestBodyBytes
+          ) {
+            res.status(413).json({ error: 'request_too_large' })
+            return
+          }
+        }
         await handleMcpRequest(req, res, req.body)
       } catch (error) {
         next(error)
@@ -106,6 +133,22 @@ export function createApp(env: Env): Express {
   })
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (
+      err instanceof Error &&
+      'type' in err &&
+      err.type === 'entity.too.large'
+    ) {
+      res.status(413).json({ error: 'request_too_large' })
+      return
+    }
+    if (
+      err instanceof Error &&
+      'type' in err &&
+      err.type === 'entity.parse.failed'
+    ) {
+      res.status(400).json({ error: 'invalid_json' })
+      return
+    }
     console.error(
       JSON.stringify({
         event: 'unhandled_error',

@@ -952,6 +952,57 @@ describe('OAuth + MCP integration', () => {
     expect(existsSync(dirname(inputPath as string))).toBe(false)
   })
 
+  it.each(['modern', 'legacy'])(
+    'accepts a large upload only for uploadFile over %s MCP',
+    async (era) => {
+      const token = await getAccessToken('cosense:write')
+      const bytes = Buffer.alloc(8 * 1024 * 1024, 0xa5)
+      const args = {
+        projectUrl: 'https://scrapbox.io/shokai',
+        fileName: 'screenshot.png',
+        data: bytes.toString('base64'),
+      }
+      const call = (name: string) => {
+        const params = { name, arguments: args }
+        return era === 'modern'
+          ? callModernMcp(token, 'tools/call', params)
+          : callMcp(token, {
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'tools/call',
+              params,
+            })
+      }
+      const accepted = await call('uploadFile')
+      expect(accepted.status).toBe(200)
+      expect(accepted.json.result.isError).toBeFalsy()
+      expect(uploadedBodies.at(-1)?.equals(bytes)).toBe(true)
+      expect((await call('previewEdit')).status).toBe(413)
+      args.data = Buffer.alloc(bytes.length + 1).toString('base64')
+      expect((await call('uploadFile')).json.result.isError).toBe(true)
+    },
+  )
+
+  it('reserves the extra request capacity for file data and write-scoped callers', async () => {
+    const write = await getAccessToken('cosense:write')
+    const read = await getAccessToken('cosense:read')
+    const args = {
+      data: 'A'.repeat(1024 * 1024),
+      fileName: 'x',
+      projectUrl: 'https://scrapbox.io/shokai',
+    }
+    const upload = (token: string) =>
+      callModernMcp(token, 'tools/call', {
+        name: 'uploadFile',
+        arguments: args,
+      })
+    expect((await upload(read)).status).toBe(413)
+    args.fileName = args.data
+    expect((await upload(write)).status).toBe(413)
+    args.data = 'A'.repeat(12 * 1024 * 1024)
+    expect((await upload(write)).status).toBe(413)
+  })
+
   it('rejects tools/call for a write tool when only cosense:read was granted', async () => {
     const accessToken = await getAccessToken('cosense:read')
 

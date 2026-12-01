@@ -87,7 +87,7 @@ export async function readImageOutput(
   if (size > maxBytes) {
     return {
       kind: 'rejected',
-      reason: `ファイルが ${size} bytes あり、このサーバーが画像として返せる上限 ${maxBytes} bytes を超えています。thumbnail: true で取り直すか、readFileInfo で抽出済みテキストを読んでください`,
+      reason: `ファイルが ${size} bytes あり、このサーバーが画像として返せる上限 ${maxBytes} bytes を超えています。JPEG/PNGの原本を要求した場合は thumbnail: true で縮小版を試せます。readFileInfo で抽出済みテキストを確認できます`,
     }
   }
 

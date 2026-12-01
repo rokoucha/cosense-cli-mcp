@@ -134,7 +134,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
     defineTool({
       name: 'browsePage',
       description:
-        'Cosenseページの本文・メタデータ・関連タイトルを読む。閲覧・背景調査では read-page.md の手順を確認して起点ページに使う。',
+        '閲覧は未読なら先に guide({ topic: "read-page.md" })。ページ本文・メタデータ・関連タイトルを取得する。',
       scope: 'cosense:read',
       destructive: false,
       inputSchema: z.object({ pageUrl }),
@@ -186,7 +186,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
     defineTool({
       name: 'readPage',
       description:
-        '編集アンカー用の全行IDや機械処理用の生JSONを取得する。通常の閲覧・背景調査には browsePage を使う。',
+        '編集用の行ID・生JSONを取得する。閲覧は read-page.md の手順で browsePage を使う。',
       scope: 'cosense:read',
       destructive: false,
       inputSchema: z.object({ pageUrl }),
@@ -246,7 +246,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
           .boolean()
           .optional()
           .describe(
-            '縮小版を取得する(既定: true)。原本の解像度が要る時だけfalseにする。サイズ上限を超えると画像を返せない',
+            'JPEG/PNGの縮小版を要求する(既定: true)。縮小版が未生成の時や原本が必要な時はfalseにする。サイズ上限を超えると画像を返せない',
           ),
       }),
       build: (input, outputPath) => {

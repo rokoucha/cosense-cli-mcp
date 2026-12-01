@@ -74,7 +74,9 @@ describe('guide topics', () => {
     const instructions = buildInstructions()
     expect(instructions.length).toBeLessThan(500)
     expect(instructions).toContain('guide({ topic: "SKILL.md" })')
-    expect(instructions).toContain('同じ版の上流スキルを導入済みなら')
+    expect(instructions.split('\n')[0]).toContain(
+      'guide({ topic: "read-page.md" })',
+    )
     expect(instructions).toContain('guide({ topic: "mcp.md" })')
     expect(instructions).not.toContain('Cosense Skill 手順書')
     expect(guideTopic('cosense-cli.md')).toContain('Cosense Skill 手順書')

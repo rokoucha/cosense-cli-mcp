@@ -18,7 +18,7 @@ Cosense CLI v${CLI_VERSION} の [上流手順書](cosense-cli.md) と、依頼�
 - CLIのインストール・更新は不要。MCPで使える操作は接続先のtool一覧で確認する。同名のtoolを使い、引数はinput schemaに従い、shellのクォート・pipe・stdin・\`--input-file\` は使わない。CLIの \`<command> --help\` は \`help({ command })\` を読む。
 - 相対リンクは必要な文書だけ開く。ホストで開けない場合は \`guide({ topic: "read-page.md" })\` のようにファイル名を渡す。
 - 認証はプロジェクト指定時もOAuth経由のPATを使う。認証や互換性の問題にはこのサーバーの [login.md](login.md)・[version-mismatch.md](version-mismatch.md) を使う。別途導入したスキルからは同名のtopicをguideで取得する。
-- アップロードは \`fileName\` とBase64の \`data\` を渡す。PNG/JPEG/GIF/WebPのダウンロードは既定で縮小版（原本は \`thumbnail: false\`）。画像は結果に含まれ、保存先パスは提供しない。ホストの画像入力で読み、必要に応じて画像対応モデルに委譲する。画像以外の抽出テキストは \`readFileInfo\` で読む。
+- アップロードは \`fileName\` とBase64の \`data\` を渡す。JPEG/PNGのダウンロードは既定で縮小版を要求する。縮小版が未生成なら原本を要求する（ \`thumbnail: false\`）。画像は結果に含まれ、保存先パスは提供しない。ホストの画像入力で読み、必要に応じて画像対応モデルに委譲する。画像以外の抽出テキストは \`readFileInfo\` で読む。
 - Gyazo画像の取得はこのサーバーの機能外。ホストで取得できない場合は未確認と伝える。
 - AskUserQuestion はホストでユーザーに質問する。質問できない場合は手順書の既定値に従う。
 

@@ -468,6 +468,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
       .string()
       .min(1)
       .max(255)
+      .refine((value) => !value.startsWith('-'), 'must not start with -')
       .refine((value) => !/[\r\n]/.test(value), 'must not contain CR/LF')
       .optional(),
   })

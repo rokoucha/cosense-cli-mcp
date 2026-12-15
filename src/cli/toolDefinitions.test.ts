@@ -246,6 +246,17 @@ describe('createToolDefinitions', () => {
     expect(def.destructive).toBe(false)
   })
 
+  it.each(['--help', '-h', '-'])('rejects contentType %s', (contentType) => {
+    const { inputSchema } = getDefinition('uploadFile')
+    const result = inputSchema.safeParse({
+      projectUrl: 'https://scrapbox.io/shokai',
+      fileName: 'hello.txt',
+      data: 'aGVsbG8=',
+      contentType,
+    })
+    expect(result.success).toBe(false)
+  })
+
   it('uploadFile rejects path-like file names and invalid base64', () => {
     const def = getDefinition('uploadFile')
     const base = {

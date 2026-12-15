@@ -62,6 +62,10 @@ function defineTool<TInput>(
 const OP_TEXT_MAX_LENGTH = 20_000
 const CREATE_BODY_MAX_LENGTH = 1_000_000
 
+// 区切りの -- に対応しないコマンドでは値が --help だと更新確認とヘルプ表示に切り替わる。
+const cliValue = (schema: z.ZodString) =>
+  schema.refine((value) => value !== '--help', 'CLI reserves --help')
+
 const fileNameSchema = z
   .string()
   .min(1)
@@ -285,7 +289,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
         sort: listPagesSortSchema.optional(),
         limit: limitSchema(env.limits.listPagesMaxLimit).optional(),
         skip: skipSchema.optional(),
-        filter: filterNameSchema.optional(),
+        filter: cliValue(filterNameSchema).optional(),
       }),
       build: (input) => ({
         command: 'listPages',
@@ -322,7 +326,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
         'ベクトル検索でページを探す（タイトル+本文中リンク記法のみ対象）',
       scope: 'cosense:read',
       destructive: false,
-      inputSchema: z.object({ projectUrl, query: searchQuerySchema }),
+      inputSchema: z.object({ projectUrl, query: cliValue(searchQuerySchema) }),
       build: (input) => ({
         command: 'searchVector',
         args: [input.projectUrl, input.query],
@@ -527,7 +531,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
       'previewEdit/previewDeleteで取得したpreviewIdを使ってページ編集・削除を確定する',
     scope: 'cosense:write',
     destructive: true,
-    inputSchema: z.object({ projectUrl, previewId: previewIdSchema }),
+    inputSchema: z.object({ projectUrl, previewId: cliValue(previewIdSchema) }),
     build: (input) => ({
       command: 'submitEdit',
       args: [input.projectUrl, input.previewId],
@@ -541,8 +545,8 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
     destructive: true,
     inputSchema: z.object({
       projectUrl,
-      oldTitle: z.string().min(1).describe('置換前のページタイトル'),
-      newTitle: z.string().min(1).describe('置換後のページタイトル'),
+      oldTitle: cliValue(z.string().min(1)).describe('置換前のページタイトル'),
+      newTitle: cliValue(z.string().min(1)).describe('置換後のページタイトル'),
     }),
     build: (input) => ({
       command: 'replaceLinks',

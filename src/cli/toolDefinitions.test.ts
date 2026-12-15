@@ -19,6 +19,28 @@ describe('createToolDefinitions', () => {
     expect(new Set(definitions.map((d) => d.name)).size).toBe(24)
   })
 
+  it.each([
+    ['searchVector', { query: '--help' }],
+    ['listPages', { filter: '--help' }],
+    ['submitEdit', { previewId: '--help' }],
+    ['replaceLinks', { oldTitle: '--help', newTitle: 'new' }],
+    ['replaceLinks', { oldTitle: 'old', newTitle: '--help' }],
+  ] as const)('rejects CLI help in %s arguments', (name, args) => {
+    expect(() =>
+      getDefinition(name).inputSchema.parse({
+        projectUrl: 'https://scrapbox.io/shokai',
+        ...args,
+      }),
+    ).toThrow('CLI reserves --help')
+  })
+
+  it('keeps --help searchable after the separator', () => {
+    const def = getDefinition('searchFullText')
+    const projectUrl = 'https://scrapbox.io/shokai'
+    const input = def.inputSchema.parse({ projectUrl, query: '--help' })
+    expect(def.build(input).args).toEqual([projectUrl, '--', '--help'])
+  })
+
   it('whoami builds argv from origin', () => {
     const def = getDefinition('whoami')
     const input = def.inputSchema.parse({ origin: 'https://scrapbox.io' })

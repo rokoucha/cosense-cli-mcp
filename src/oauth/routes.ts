@@ -1,3 +1,4 @@
+import { resolveCimd, MetadataUnavailable } from './cimd.js'
 import express, { Router } from 'express'
 import type { Request, Response } from 'express'
 import type { CliExecutor } from '../cli/executor.js'
@@ -8,11 +9,6 @@ import {
   generateCsrfToken,
   renderAuthorizeForm,
 } from './authorizeForm.js'
-import {
-  findClient,
-  isRedirectUriAllowed,
-  verifyClientSecret,
-} from './clients.js'
 import {
   JweVerificationError,
   issueAccessToken,
@@ -30,8 +26,6 @@ import {
 } from './metadata.js'
 import { computeS256Challenge } from './pkce.js'
 import { ALL_SCOPES } from './scopes.js'
-
-import { registerClient, registrationSchema } from './registration.js'
 
 const CSRF_COOKIE_NAME = 'cosense_mcp_csrf'
 
@@ -174,31 +168,6 @@ export function createOAuthRouter(env: Env, executor: CliExecutor): Router {
       .json(buildAuthorizationServerMetadata(env))
   })
 
-  router.post(
-    '/register',
-    express.json({ limit: '32kb' }),
-    async (req, res, next) => {
-      res.set('Cache-Control', 'no-store').set('Pragma', 'no-cache')
-      const result = registrationSchema.safeParse(req.body)
-      if (!result.success) {
-        const invalidRedirect = result.error.issues.some(
-          (issue) => issue.path[0] === 'redirect_uris',
-        )
-        res.status(400).json({
-          error: invalidRedirect
-            ? 'invalid_redirect_uri'
-            : 'invalid_client_metadata',
-        })
-        return
-      }
-      try {
-        res.status(201).json(await registerClient(env, result.data))
-      } catch (error) {
-        next(error)
-      }
-    },
-  )
-
   router.get('/authorize', async (req, res, next) => {
     try {
       const query = req.query
@@ -233,7 +202,7 @@ export function createOAuthRouter(env: Env, executor: CliExecutor): Router {
           .send('invalid_request: client_id is required')
         return
       }
-      const client = await findClient(env, clientId)
+      const client = await resolveCimd(clientId, env.oauth.cimdHosts)
       if (!client) {
         res
           .status(400)
@@ -241,7 +210,7 @@ export function createOAuthRouter(env: Env, executor: CliExecutor): Router {
           .send('invalid_request: unknown client_id')
         return
       }
-      if (!redirectUri || !isRedirectUriAllowed(client, redirectUri)) {
+      if (!redirectUri || !client.redirectUris.includes(redirectUri)) {
         res
           .status(400)
           .type('text/plain')
@@ -254,6 +223,7 @@ export function createOAuthRouter(env: Env, executor: CliExecutor): Router {
       // redirect_uri検証済み以降のエラーはOAuth仕様どおりclientへredirectで返す
       const redirectWithError = (error: string, description: string) => {
         const url = new URL(redirectUri)
+        url.searchParams.set('iss', env.issuer)
         url.searchParams.set('error', error)
         url.searchParams.set('error_description', description)
         if (state !== undefined) {
@@ -455,6 +425,7 @@ export function createOAuthRouter(env: Env, executor: CliExecutor): Router {
         clearCsrfCookie(res)
 
         const redirectUrl = new URL(claims.redirect_uri)
+        redirectUrl.searchParams.set('iss', env.issuer)
         redirectUrl.searchParams.set('code', code)
         if (claims.state !== undefined) {
           redirectUrl.searchParams.set('state', claims.state)
@@ -479,10 +450,6 @@ export function createOAuthRouter(env: Env, executor: CliExecutor): Router {
             : undefined
         const clientId =
           typeof body['client_id'] === 'string' ? body['client_id'] : undefined
-        const clientSecret =
-          typeof body['client_secret'] === 'string'
-            ? body['client_secret']
-            : undefined
 
         if (!clientId) {
           res.status(400).json({
@@ -491,17 +458,19 @@ export function createOAuthRouter(env: Env, executor: CliExecutor): Router {
           })
           return
         }
-        const client = await findClient(env, clientId)
-        if (!client || !verifyClientSecret(client, clientSecret)) {
+        const authenticated =
+          body['client_assertion'] !== undefined ||
+          body['client_secret'] !== undefined ||
+          req.headers.authorization !== undefined
+        const client = authenticated
+          ? undefined
+          : await resolveCimd(clientId, env.oauth.cimdHosts)
+        if (!client) {
           res.status(401).json({ error: 'invalid_client' })
           return
         }
 
-        if (
-          grantType &&
-          client.grantTypes &&
-          !client.grantTypes.includes(grantType)
-        ) {
+        if (grantType && !client.grantTypes.includes(grantType)) {
           res.status(400).json({ error: 'unauthorized_client' })
           return
         }
@@ -536,6 +505,7 @@ export function createOAuthRouter(env: Env, executor: CliExecutor): Router {
           if (
             claims.client_id !== clientId ||
             claims.redirect_uri !== redirectUri ||
+            !client.redirectUris.includes(redirectUri) ||
             (resource !== undefined && resource !== claims.resource)
           ) {
             res.status(400).json({ error: 'invalid_grant' })
@@ -559,16 +529,18 @@ export function createOAuthRouter(env: Env, executor: CliExecutor): Router {
           })
 
           const scopes = parseScope(claims.scope)
-          const refreshToken = scopes.includes('offline_access')
-            ? await issueRefreshToken(env, {
-                client_id: claims.client_id,
-                scope: claims.scope,
-                origin: claims.origin,
-                sub: claims.sub,
-                cosense_user_id: claims.cosense_user_id,
-                pat: claims.pat,
-              })
-            : undefined
+          const refreshToken =
+            scopes.includes('offline_access') &&
+            client.grantTypes.includes('refresh_token')
+              ? await issueRefreshToken(env, {
+                  client_id: claims.client_id,
+                  scope: claims.scope,
+                  origin: claims.origin,
+                  sub: claims.sub,
+                  cosense_user_id: claims.cosense_user_id,
+                  pat: claims.pat,
+                })
+              : undefined
 
           res.status(200).json({
             access_token: accessToken,
@@ -655,24 +627,18 @@ export function createOAuthRouter(env: Env, executor: CliExecutor): Router {
   )
 
   router.use(
-    '/register',
     (
       error: unknown,
       _req: Request,
       res: Response,
       next: import('express').NextFunction,
     ) => {
-      const status = (error as { status?: number } | null)?.status
-      if (status === 400 || status === 413 || status === 415) {
-        res
-          .status(status)
-          .set('Cache-Control', 'no-store')
-          .json({ error: 'invalid_client_metadata' })
-        return
-      }
-      next(error)
+      if (!(error instanceof MetadataUnavailable)) return next(error)
+      res
+        .status(503)
+        .set('Cache-Control', 'no-store')
+        .json({ error: 'temporarily_unavailable' })
     },
   )
-
   return router
 }

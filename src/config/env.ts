@@ -12,13 +12,6 @@ export interface JweKeySet {
   all: JweKeyEntry[]
 }
 
-export interface OAuthClientConfig {
-  id: string
-  secret?: string
-  redirectUris: string[]
-  grantTypes?: string[]
-}
-
 export interface Env {
   port: number
   shutdownTimeoutMs: number
@@ -44,7 +37,7 @@ export interface Env {
     hashSecret: Uint8Array
   }
   oauth: {
-    clients: OAuthClientConfig[]
+    cimdHosts?: string[]
     ttlSeconds: {
       authorizeRequest: number
       authorizationCode: number
@@ -152,48 +145,6 @@ function parseSingleKey(name: string): Uint8Array {
   return key
 }
 
-function parseClients(): OAuthClientConfig[] {
-  const raw = process.env.OAUTH_CLIENTS_JSON
-  if (raw === undefined || raw === '') {
-    return []
-  }
-  const parsed: unknown = JSON.parse(raw)
-  if (!Array.isArray(parsed)) {
-    throw new Error(
-      '環境変数 OAUTH_CLIENTS_JSON はJSON配列である必要があります',
-    )
-  }
-  return parsed.map((entry, index) => {
-    if (
-      typeof entry !== 'object' ||
-      entry === null ||
-      typeof (entry as { id?: unknown }).id !== 'string' ||
-      !Array.isArray((entry as { redirectUris?: unknown }).redirectUris)
-    ) {
-      throw new Error(`環境変数 OAUTH_CLIENTS_JSON の要素[${index}]が不正です`)
-    }
-    const record = entry as {
-      id: string
-      secret?: unknown
-      redirectUris: unknown[]
-    }
-    const redirectUris = record.redirectUris.map((uri) => {
-      if (typeof uri !== 'string') {
-        throw new Error(
-          `環境変数 OAUTH_CLIENTS_JSON の要素[${index}].redirectUrisは文字列配列である必要があります`,
-        )
-      }
-      return uri
-    })
-    const client: OAuthClientConfig = {
-      id: record.id,
-      redirectUris,
-      ...(typeof record.secret === 'string' ? { secret: record.secret } : {}),
-    }
-    return client
-  })
-}
-
 let cachedEnv: Env | undefined
 
 export function loadEnv(): Env {
@@ -229,7 +180,9 @@ export function loadEnv(): Env {
       hashSecret: parseSingleKey('LOG_HASH_SECRET'),
     },
     oauth: {
-      clients: parseClients(),
+      cimdHosts: process.env.OAUTH_CIMD_HOSTS?.split(',').map((host) =>
+        host.trim().toLowerCase(),
+      ),
       ttlSeconds: {
         authorizeRequest: readIntEnv('AUTHORIZE_REQUEST_TTL_SECONDS', 600),
         authorizationCode: readIntEnv('AUTHORIZATION_CODE_TTL_SECONDS', 60),

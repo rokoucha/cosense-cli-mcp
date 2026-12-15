@@ -29,12 +29,6 @@ export function buildTestEnv(overrides: Partial<Env> = {}): Env {
       hashSecret: new Uint8Array(32).fill(7),
     },
     oauth: {
-      clients: [
-        {
-          id: 'test-client',
-          redirectUris: ['https://client.example.com/callback'],
-        },
-      ],
       ttlSeconds: {
         authorizeRequest: 600,
         authorizationCode: 60,

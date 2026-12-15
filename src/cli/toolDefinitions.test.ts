@@ -19,6 +19,44 @@ describe('createToolDefinitions', () => {
     expect(new Set(definitions.map((d) => d.name)).size).toBe(24)
   })
 
+  it.each([
+    ['listPages', 'filter'],
+    ['searchVector', 'query'],
+    ['submitEdit', 'previewId'],
+    ['replaceLinks', 'oldTitle'],
+    ['replaceLinks', 'newTitle'],
+  ])(
+    '%s rejects --help in %s but accepts other dash-prefixed values',
+    (name, key) => {
+      const { inputSchema } = getDefinition(name)
+      const input = {
+        projectUrl: 'https://scrapbox.io/shokai',
+        ...(name === 'replaceLinks'
+          ? { oldTitle: 'old', newTitle: 'new' }
+          : {}),
+      }
+      expect(inputSchema.safeParse({ ...input, [key]: '--help' }).success).toBe(
+        false,
+      )
+      expect(
+        inputSchema.safeParse({ ...input, [key]: '--helpful' }).success,
+      ).toBe(true)
+    },
+  )
+
+  it.each(['searchFullText', 'search1hopLinks', 'search2hopLinks'])(
+    '%s keeps --help after the separator',
+    (name) => {
+      const def = getDefinition(name)
+      const url =
+        name === 'searchFullText'
+          ? { projectUrl: 'https://scrapbox.io/shokai' }
+          : { pageUrl: 'https://scrapbox.io/shokai/test' }
+      const input = def.inputSchema.parse({ ...url, query: '--help' })
+      expect(def.build(input).args.slice(-2)).toEqual(['--', '--help'])
+    },
+  )
+
   it('whoami builds argv from origin', () => {
     const def = getDefinition('whoami')
     const input = def.inputSchema.parse({ origin: 'https://scrapbox.io' })
@@ -222,6 +260,17 @@ describe('createToolDefinitions', () => {
     })
     expect(def.scope).toBe('cosense:write')
     expect(def.destructive).toBe(false)
+  })
+
+  it.each(['--help', '-h', '-'])('rejects contentType %s', (contentType) => {
+    const { inputSchema } = getDefinition('uploadFile')
+    const result = inputSchema.safeParse({
+      projectUrl: 'https://scrapbox.io/shokai',
+      fileName: 'hello.txt',
+      data: 'aGVsbG8=',
+      contentType,
+    })
+    expect(result.success).toBe(false)
   })
 
   it('uploadFile rejects path-like file names and invalid base64', () => {

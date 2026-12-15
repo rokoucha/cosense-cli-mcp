@@ -62,6 +62,14 @@ function defineTool<TInput>(
 const OP_TEXT_MAX_LENGTH = 20_000
 const CREATE_BODY_MAX_LENGTH = 1_000_000
 
+// The CLI handles --help before dispatch unless the command supports a -- separator.
+function cliArgument(schema: z.ZodString) {
+  return schema.refine(
+    (value) => value !== '--help',
+    '--help is reserved by the CLI',
+  )
+}
+
 const fileNameSchema = z
   .string()
   .min(1)
@@ -285,7 +293,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
         sort: listPagesSortSchema.optional(),
         limit: limitSchema(env.limits.listPagesMaxLimit).optional(),
         skip: skipSchema.optional(),
-        filter: filterNameSchema.optional(),
+        filter: cliArgument(filterNameSchema).optional(),
       }),
       build: (input) => ({
         command: 'listPages',
@@ -322,7 +330,10 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
         'ベクトル検索でページを探す（タイトル+本文中リンク記法のみ対象）',
       scope: 'cosense:read',
       destructive: false,
-      inputSchema: z.object({ projectUrl, query: searchQuerySchema }),
+      inputSchema: z.object({
+        projectUrl,
+        query: cliArgument(searchQuerySchema),
+      }),
       build: (input) => ({
         command: 'searchVector',
         args: [input.projectUrl, input.query],
@@ -464,6 +475,7 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
       .string()
       .min(1)
       .max(255)
+      .refine((value) => !value.startsWith('-'), 'must not start with -')
       .refine((value) => !/[\r\n]/.test(value), 'must not contain CR/LF')
       .optional(),
   })
@@ -527,7 +539,10 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
       'previewEdit/previewDeleteで取得したpreviewIdを使ってページ編集・削除を確定する',
     scope: 'cosense:write',
     destructive: true,
-    inputSchema: z.object({ projectUrl, previewId: previewIdSchema }),
+    inputSchema: z.object({
+      projectUrl,
+      previewId: cliArgument(previewIdSchema),
+    }),
     build: (input) => ({
       command: 'submitEdit',
       args: [input.projectUrl, input.previewId],
@@ -541,8 +556,12 @@ export function createToolDefinitions(env: Env): AnyToolDefinition[] {
     destructive: true,
     inputSchema: z.object({
       projectUrl,
-      oldTitle: z.string().min(1).describe('置換前のページタイトル'),
-      newTitle: z.string().min(1).describe('置換後のページタイトル'),
+      oldTitle: cliArgument(z.string().min(1)).describe(
+        '置換前のページタイトル',
+      ),
+      newTitle: cliArgument(z.string().min(1)).describe(
+        '置換後のページタイトル',
+      ),
     }),
     build: (input) => ({
       command: 'replaceLinks',

@@ -5,7 +5,7 @@
   "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
   "type": "module",
   "dependencies": {
-    "@helpfeel/cosense-cli": "1.20.1",
+    "@helpfeel/cosense-cli": "1.23.1",
     "@modelcontextprotocol/node": "2.1.2",
     "@modelcontextprotocol/server": "2.5.0",
     "express": "5.3.0",

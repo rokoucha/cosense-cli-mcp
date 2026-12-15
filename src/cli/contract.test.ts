@@ -1,10 +1,9 @@
-import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import { buildTestEnv } from '../test/envFixture.js'
 import { ALLOWED_COMMANDS } from './executor.js'
-import { resolveCosenseBin } from './resolveBin.js'
+import { runCliForContract } from '../test/runCli.js'
 import { createToolDefinitions } from './toolDefinitions.js'
 
 /**
@@ -21,11 +20,7 @@ const cosenseCliVersion = (
 
 function runCli(args: string[]): { stdout: string; status: number | null } {
   try {
-    const stdout = execFileSync(resolveCosenseBin(), args, {
-      encoding: 'utf8',
-      env: { PATH: process.env.PATH ?? '' },
-      timeout: 10_000,
-    })
+    const stdout = runCliForContract(args)
     return { stdout, status: 0 }
   } catch (error) {
     const execError = error as { stdout?: string; status?: number | null }

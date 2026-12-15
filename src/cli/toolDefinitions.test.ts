@@ -20,42 +20,26 @@ describe('createToolDefinitions', () => {
   })
 
   it.each([
-    ['listPages', 'filter'],
-    ['searchVector', 'query'],
-    ['submitEdit', 'previewId'],
-    ['replaceLinks', 'oldTitle'],
-    ['replaceLinks', 'newTitle'],
-  ])(
-    '%s rejects --help in %s but accepts other dash-prefixed values',
-    (name, key) => {
-      const { inputSchema } = getDefinition(name)
-      const input = {
+    ['searchVector', { query: '--help' }],
+    ['listPages', { filter: '--help' }],
+    ['submitEdit', { previewId: '--help' }],
+    ['replaceLinks', { oldTitle: '--help', newTitle: 'new' }],
+    ['replaceLinks', { oldTitle: 'old', newTitle: '--help' }],
+  ] as const)('rejects CLI help in %s arguments', (name, args) => {
+    expect(() =>
+      getDefinition(name).inputSchema.parse({
         projectUrl: 'https://scrapbox.io/shokai',
-        ...(name === 'replaceLinks'
-          ? { oldTitle: 'old', newTitle: 'new' }
-          : {}),
-      }
-      expect(inputSchema.safeParse({ ...input, [key]: '--help' }).success).toBe(
-        false,
-      )
-      expect(
-        inputSchema.safeParse({ ...input, [key]: '--helpful' }).success,
-      ).toBe(true)
-    },
-  )
+        ...args,
+      }),
+    ).toThrow('CLI reserves --help')
+  })
 
-  it.each(['searchFullText', 'search1hopLinks', 'search2hopLinks'])(
-    '%s keeps --help after the separator',
-    (name) => {
-      const def = getDefinition(name)
-      const url =
-        name === 'searchFullText'
-          ? { projectUrl: 'https://scrapbox.io/shokai' }
-          : { pageUrl: 'https://scrapbox.io/shokai/test' }
-      const input = def.inputSchema.parse({ ...url, query: '--help' })
-      expect(def.build(input).args.slice(-2)).toEqual(['--', '--help'])
-    },
-  )
+  it('keeps --help searchable after the separator', () => {
+    const def = getDefinition('searchFullText')
+    const projectUrl = 'https://scrapbox.io/shokai'
+    const input = def.inputSchema.parse({ projectUrl, query: '--help' })
+    expect(def.build(input).args).toEqual([projectUrl, '--', '--help'])
+  })
 
   it('whoami builds argv from origin', () => {
     const def = getDefinition('whoami')

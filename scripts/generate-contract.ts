@@ -9,13 +9,12 @@
  * CLIのversionが変われば取得し直す。上流がスキルを消したり改名したりすれば取得が404で
  * 落ちるので、静かに壊れる事はない。
  */
-import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ALLOWED_COMMANDS } from '../src/cli/executor.js'
-import { resolveCosenseBin } from '../src/cli/resolveBin.js'
+import { runCliForContract } from '../src/test/runCli.js'
 
 const UPSTREAM_REPO = 'helpfeel/cosense-cli'
 
@@ -26,7 +25,7 @@ const UPSTREAM_REPO = 'helpfeel/cosense-cli'
  * 変えてもCLIが据え置きの間は古い生成物が使い回され、変更が効いていないのに
  * ビルドが通ってしまう。
  */
-const GENERATOR_VERSION = 6
+const GENERATOR_VERSION = 7
 
 /** 取得するスキル。上流の `skills/cosense/` 配下のパスをdoc名にマップする。 */
 const SKILL_DOC_PATHS: Record<string, string> = {
@@ -77,11 +76,13 @@ async function fetchUpstreamFile(ref: string, path: string): Promise<string> {
 }
 
 function generateHelpText(command: string): string {
-  return execFileSync(resolveCosenseBin(), [command, '--help'], {
-    encoding: 'utf8',
-    env: { PATH: process.env.PATH ?? '' },
-    timeout: 30_000,
-  })
+  const help = runCliForContract([command, '--help'], 30_000)
+  const adapted = help.replace(
+    /^このCLIを使う前に、Agent Skill「cosense」.*$/m,
+    '操作前に guide({ topic: "SKILL.md" }) で同梱の手順書を読む。同じ版を読込済みなら再取得は不要。',
+  )
+  if (adapted === help) throw new Error(`Unexpected Skill guidance: ${command}`)
+  return adapted
 }
 
 async function collectArtifacts(cliVersion: string): Promise<Artifacts> {

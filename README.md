@@ -13,7 +13,6 @@ JWE_KEYS_AUTHORIZE_REQUEST=k1:<base64url 32byte>
 JWE_KEYS_AUTHORIZATION_CODE=k1:<base64url 32byte>
 JWE_KEYS_ACCESS_TOKEN=k1:<base64url 32byte>
 JWE_KEYS_REFRESH_TOKEN=k1:<base64url 32byte>
-OAUTH_CLIENTS_JSON=[{"id":"chatgpt","redirectUris":["https://chatgpt.com/connector_platform_oauth_redirect"]}]
 ```
 
 鍵生成: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`
@@ -30,7 +29,6 @@ docker run -p 3000:3000 \
   -e JWE_KEYS_AUTHORIZATION_CODE=k1:... \
   -e JWE_KEYS_ACCESS_TOKEN=k1:... \
   -e JWE_KEYS_REFRESH_TOKEN=k1:... \
-  -e OAUTH_CLIENTS_JSON='[{"id":"chatgpt","redirectUris":["https://chatgpt.com/connector_platform_oauth_redirect"]}]' \
   ghcr.io/rokoucha/cosense-cli-mcp:latest
 ```
 
@@ -53,7 +51,7 @@ MCPでの違い:
 - アップロードはファイル名とBase64を受け取ります。元ファイルの上限は既定8 MiB（`MAX_UPLOAD_BYTES`）です。他のツールのHTTP本文は従来どおり既定1 MiBです。
 - ダウンロードはPNG/JPEG/GIF/WebPを画像として返します。画像以外は`readFileInfo`の抽出済みテキストを使用します。既定ではJPEG/PNGの縮小版を要求します。縮小版が未生成なら `thumbnail: false` で原本を取得できます。
 - 許可origin・HTTPS・入力サイズ・実行時間・出力サイズの制限があります。`listPages.limit`は1以上、設定上限以下です。
-- スキルとhelpは依存CLIのタグからビルド時に取得します。CLIのコマンド一覧・引数・オプションとMCPの対応は契約テストで検証します。
+- ビルド時に固定タグからスキルを取得し、固定版CLIのhelpを生成します。help生成と契約テストではnpmの更新確認を抑え、配信するhelpでは外部スキルの導入案内を同梱手順書への案内に置き換えます。CLIのコマンド一覧・引数・オプションとMCPの対応は契約テストで検証します。
 
 ## License
 
@@ -61,31 +59,16 @@ Copyright (c) 2026 Rokoucha
 
 Released under the MIT license, see LICENSE.
 
-## 動的クライアント登録
+## OAuth クライアント
 
-`/.well-known/oauth-authorization-server` の `registration_endpoint` で公開する
-`POST /register` にJSONを送るとクライアントを登録できます。事前登録の
-`OAUTH_CLIENTS_JSON` は任意で、引き続き利用できます。
+CIMD 対応クライアントは事前登録不要です。RFC 9207 の認可応答には ISSUER と同じ値を返します。
+HTTPS の標準ポートで公開されたパス付きの client_id を指定してください。クエリ、フラグメント、IP リテラル、リダイレクトには対応しません。
+認可とトークン発行・更新時に毎回 JSON を取得します（5 秒、64 KiB まで）。公開クライアント（none）と PKCE S256 に対応し、callback はポートを含め完全一致で検証します。
 
-```json
-{
-  "client_name": "My MCP client",
-  "redirect_uris": ["https://client.example.com/callback"],
-  "token_endpoint_auth_method": "none",
-  "grant_types": ["authorization_code", "refresh_token"],
-  "response_types": ["code"]
-}
-```
+- 未設定時は任意の公開ホストの CIMD を受け付けます。認可前にクライアントと転送先を確認してください。公開時は入口でリクエスト数、出口で内部ネットワークへの通信を制限してください。
+- ChatGPT のみに限定する例は `OAUTH_CIMD_HOSTS=chatgpt.com` です。複数ホストはカンマ区切りで完全一致です。空文字は全拒否です。
 
-認証方式は `none` と `client_secret_post`（省略時）に対応します。
-後者では登録応答の `client_secret` を `/token` に送ります。
-認可にはどちらもPKCE S256が必須です。redirect URIはHTTPS、またはローカル開発用の
-HTTP loopback URLを登録し、認可時は完全一致で検証します。
-
-登録情報は署名付きclient IDに保持するため、DBや永続ボリュームは不要です。
-署名には `JWE_KEYS_REFRESH_TOKEN` から用途別に導出した鍵を使います。
-全インスタンスで同じ鍵と `ISSUER` を設定してください。登録時の鍵を削除すると、
-その鍵で登録したクライアントは再登録が必要です。個別の登録更新・削除には対応しません。
+DCR と `OAUTH_CLIENTS_JSON` は廃止しました。旧設定は無視されます。接続先を制限する場合は更新前に `OAUTH_CIMD_HOSTS` を設定してください。CIMD 非対応クライアントは接続できません。旧方式の認可リクエスト、認可コード、更新トークンは利用できません。全インスタンスを更新してから CIMD で再認可してください。発行済みのアクセストークンは期限まで有効です。
 
 ## MCP 経由のスキル配信
 

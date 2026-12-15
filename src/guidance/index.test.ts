@@ -95,7 +95,10 @@ describe('guide topics', () => {
 
 describe('help texts', () => {
   it.each(ALLOWED_COMMANDS)('has usage for "%s"', (command) => {
-    expect(helpText(command)).toContain('Usage:')
+    const help = helpText(command)
+    expect(help).toContain('Usage:')
+    expect(help).toContain('guide({ topic: "SKILL.md" })')
+    expect(help).not.toContain('npm install -g')
   })
 
   it('returns undefined for commands this server does not expose', () => {

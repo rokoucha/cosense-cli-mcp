@@ -13,7 +13,8 @@ export interface ProtectedResourceMetadata {
 export interface AuthorizationServerMetadata {
   issuer: string
   authorization_endpoint: string
-  registration_endpoint: string
+  client_id_metadata_document_supported: true
+  authorization_response_iss_parameter_supported: true
   token_endpoint: string
   response_types_supported: string[]
   grant_types_supported: string[]
@@ -45,12 +46,13 @@ export function buildAuthorizationServerMetadata(
   return {
     issuer: env.issuer,
     authorization_endpoint: new URL('/authorize', env.issuer).toString(),
-    registration_endpoint: new URL('/register', env.issuer).toString(),
+    client_id_metadata_document_supported: true,
+    authorization_response_iss_parameter_supported: true,
     token_endpoint: new URL('/token', env.issuer).toString(),
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],
-    token_endpoint_auth_methods_supported: ['client_secret_post', 'none'],
+    token_endpoint_auth_methods_supported: ['none'],
     scopes_supported: [...ALL_SCOPES],
   }
 }

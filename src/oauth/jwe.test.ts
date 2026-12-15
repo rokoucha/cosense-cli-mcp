@@ -1,3 +1,4 @@
+import { CompactEncrypt } from 'jose'
 import { describe, expect, it } from 'vitest'
 import type { Env, JweKeySet } from '../config/env.js'
 import { buildTestEnv } from '../test/envFixture.js'
@@ -196,4 +197,36 @@ describe('authorizeRequest / authorizationCode / refreshToken round-trips', () =
     const claims = await verifyRefreshToken(env, token)
     expect(claims.typ).toBe('refreshToken')
   })
+})
+
+it.each([
+  'authorizeRequest',
+  'authorizationCode',
+  'refreshToken',
+  'accessToken',
+] as const)('handles pre-CIMD %s tokens', async (typ) => {
+  const env = buildTestEnv()
+  const { kid, key } = env.oauth.keys[typ].active
+  const now = Math.floor(Date.now() / 1000)
+  const payload = {
+    typ,
+    iss: env.issuer,
+    aud: typ === 'accessToken' ? mcpResourceAudience(env) : env.issuer,
+    iat: now,
+    exp: now + 60,
+    client_id: 'https://client.example.org/oauth.json',
+  }
+  const token = await new CompactEncrypt(Buffer.from(JSON.stringify(payload)))
+    .setProtectedHeader({ alg: 'dir', enc: 'A256GCM', typ, kid })
+    .encrypt(key)
+  if (typ === 'accessToken') {
+    await expect(verifyAccessToken(env, token)).resolves.toMatchObject(payload)
+    return
+  }
+  const verify = {
+    authorizeRequest: verifyAuthorizeRequestToken,
+    authorizationCode: verifyAuthorizationCode,
+    refreshToken: verifyRefreshToken,
+  }[typ]
+  await expect(verify(env, token)).rejects.toThrow('legacy client registration')
 })

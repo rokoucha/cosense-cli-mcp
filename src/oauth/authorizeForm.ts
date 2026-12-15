@@ -25,6 +25,7 @@ export interface AuthorizeFormParams {
   requestToken: string
   csrfToken: string
   clientId: string
+  redirectUri: string
   scope: string
   errorMessage?: string
 }
@@ -55,7 +56,7 @@ export function renderAuthorizeForm(params: AuthorizeFormParams): string {
 <body>
 <main>
   <h1>Cosense Personal Access Tokenの入力</h1>
-  <p>クライアント <strong>${escapeHtml(params.clientId)}</strong> が次の権限を要求しています:</p>
+  <p>クライアント <strong>${escapeHtml(params.clientId)}</strong>（転送先 ${escapeHtml(new URL(params.redirectUri).host)}）が次の権限を要求しています:</p>
   <ul>${scopes}</ul>
   ${params.errorMessage ? `<p class="error">${escapeHtml(params.errorMessage)}</p>` : ''}
   <form method="post" action="/authorize" autocomplete="off">

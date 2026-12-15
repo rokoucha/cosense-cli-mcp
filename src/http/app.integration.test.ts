@@ -1,3 +1,4 @@
+import * as cimd from '../oauth/cimd.js'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { existsSync } from 'node:fs'
@@ -167,7 +168,17 @@ describe('OAuth + MCP integration', () => {
   let baseUrl: string
   const redirectUri = 'https://client.example.com/callback'
 
+  const clientId = 'https://client.example.org/oauth.json'
+  const resolve = cimd.resolveCimd
   beforeAll(async () => {
+    vi.spyOn(cimd, 'resolveCimd').mockImplementation((id, hosts) =>
+      resolve(id, hosts, async () => ({
+        client_id: clientId,
+        redirect_uris: [redirectUri],
+        token_endpoint_auth_method: 'none',
+        grant_types: ['authorization_code', 'refresh_token'],
+      })),
+    )
     const port = await getFreePort()
     baseUrl = `http://127.0.0.1:${port}`
     const env = buildTestEnv({ issuer: baseUrl })
@@ -177,6 +188,7 @@ describe('OAuth + MCP integration', () => {
   })
 
   afterAll(async () => {
+    vi.restoreAllMocks()
     await new Promise<void>((resolve) => server.close(() => resolve()))
   })
 
@@ -211,22 +223,50 @@ describe('OAuth + MCP integration', () => {
       issuer: string
       code_challenge_methods_supported: string[]
     }
+    expect(asmBody).not.toHaveProperty('registration_endpoint')
+    expect(asmBody).toHaveProperty('token_endpoint_auth_methods_supported', [
+      'none',
+    ])
     expect(asmBody.issuer).toBe(baseUrl)
+    expect(asmBody).toMatchObject({
+      client_id_metadata_document_supported: true,
+      authorization_response_iss_parameter_supported: true,
+    })
     expect(asmBody.code_challenge_methods_supported).toEqual(['S256'])
   })
 
-  it('registers a client and completes PKCE authorization and refresh', async () => {
-    const response = await fetch(`${baseUrl}/register`, {
+  it('distinguishes temporary metadata failures from invalid clients', async () => {
+    vi.mocked(cimd.resolveCimd).mockRejectedValueOnce(
+      new cimd.MetadataUnavailable(),
+    )
+    const response = await fetch(baseUrl + '/token', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        redirect_uris: [redirectUri],
-        token_endpoint_auth_method: 'none',
-        grant_types: ['authorization_code', 'refresh_token'],
+      body: new URLSearchParams({
+        client_id: clientId,
+        grant_type: 'refresh_token',
       }),
     })
-    expect(response.status).toBe(201)
-    const { client_id } = (await response.json()) as { client_id: string }
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({ error: 'temporarily_unavailable' })
+  })
+  it('does not offer DCR or secret authentication', async () => {
+    expect(
+      (await fetch(baseUrl + '/register', { method: 'POST' })).status,
+    ).toBe(404)
+    for (const params of [
+      new URLSearchParams({ client_id: 'test-client' }),
+      new URLSearchParams({ client_id: clientId, client_secret: 'secret' }),
+    ]) {
+      params.set('grant_type', 'refresh_token')
+      const response = await fetch(baseUrl + '/token', {
+        method: 'POST',
+        body: params,
+      })
+      expect(response.status).toBe(401)
+    }
+  })
+  it('uses CIMD for authorization, exchange and refresh', async () => {
+    const client_id = clientId
     const verifier = 'a'.repeat(43)
     const query = new URLSearchParams({
       client_id,
@@ -236,6 +276,14 @@ describe('OAuth + MCP integration', () => {
       code_challenge: computeS256Challenge(verifier),
       code_challenge_method: 'S256',
     })
+    const invalid = new URLSearchParams(query)
+    invalid.set('scope', 'invalid')
+    const error = await fetch(`${baseUrl}/authorize?${invalid}`, {
+      redirect: 'manual',
+    })
+    expect(
+      new URL(error.headers.get('location')!).searchParams.get('iss'),
+    ).toBe(baseUrl)
     const start = await fetch(`${baseUrl}/authorize?${query}`)
     expect(start.status).toBe(200)
     const html = await start.text()
@@ -253,6 +301,9 @@ describe('OAuth + MCP integration', () => {
       }),
     })
     expect(consent.status).toBe(302)
+    expect(
+      new URL(consent.headers.get('location')!).searchParams.get('iss'),
+    ).toBe(baseUrl)
     const code = new URL(consent.headers.get('location')!).searchParams.get(
       'code',
     )!
@@ -279,29 +330,6 @@ describe('OAuth + MCP integration', () => {
     expect(refresh.status).toBe(200)
   })
 
-  it('returns registration protocol errors', async () => {
-    for (const body of [
-      '{}',
-      '{',
-      JSON.stringify({ redirect_uris: ['http://unsafe.example/cb'] }),
-    ]) {
-      const response = await fetch(`${baseUrl}/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body,
-      })
-      expect(response.status).toBe(400)
-      expect(await response.json()).toHaveProperty('error')
-    }
-    const response = await fetch(
-      `${baseUrl}/.well-known/oauth-authorization-server`,
-    )
-    expect(await response.json()).toHaveProperty(
-      'registration_endpoint',
-      `${baseUrl}/register`,
-    )
-  })
-
   async function startAuthorize(
     scope: string,
     state: string,
@@ -309,7 +337,7 @@ describe('OAuth + MCP integration', () => {
   ) {
     const url = new URL(`${baseUrl}/authorize`)
     url.searchParams.set('response_type', 'code')
-    url.searchParams.set('client_id', 'test-client')
+    url.searchParams.set('client_id', clientId)
     url.searchParams.set('redirect_uri', redirectUri)
     url.searchParams.set('code_challenge', codeChallenge)
     url.searchParams.set('code_challenge_method', 'S256')
@@ -421,7 +449,7 @@ describe('OAuth + MCP integration', () => {
         grant_type: 'authorization_code',
         code,
         redirect_uri: redirectUri,
-        client_id: 'test-client',
+        client_id: clientId,
         code_verifier: codeVerifier,
       }),
     })
@@ -449,7 +477,7 @@ describe('OAuth + MCP integration', () => {
         grant_type: 'authorization_code',
         code,
         redirect_uri: redirectUri,
-        client_id: 'test-client',
+        client_id: clientId,
         code_verifier: 'wrong-verifier',
       }),
     })
@@ -472,7 +500,7 @@ describe('OAuth + MCP integration', () => {
         grant_type: 'authorization_code',
         code,
         redirect_uri: redirectUri,
-        client_id: 'test-client',
+        client_id: clientId,
         code_verifier: codeVerifier,
       }),
     })
@@ -485,7 +513,7 @@ describe('OAuth + MCP integration', () => {
       body: new URLSearchParams({
         grant_type: 'refresh_token',
         refresh_token: body.refresh_token!,
-        client_id: 'test-client',
+        client_id: clientId,
       }),
     })
     expect(refreshRes.status).toBe(200)
@@ -503,7 +531,7 @@ describe('OAuth + MCP integration', () => {
         grant_type: 'authorization_code',
         code,
         redirect_uri: redirectUri,
-        client_id: 'test-client',
+        client_id: clientId,
         code_verifier: codeVerifier,
       }),
     })
@@ -1173,7 +1201,7 @@ describe('OAuth + MCP integration', () => {
     // 期限切れtokenは別portのappで発行し、同じissuer/鍵を共有する本番serverへ投げる
     const { issueAccessToken } = await import('../oauth/jwe.js')
     const expiredToken = await issueAccessToken(expiredEnv, {
-      client_id: 'test-client',
+      client_id: clientId,
       scope: 'cosense:read',
       origin: 'https://scrapbox.io',
       sub: 'cosense:user123',

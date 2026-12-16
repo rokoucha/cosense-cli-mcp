@@ -1,3 +1,4 @@
+import { museEnabled } from './muse.js'
 import type { Env } from '../config/env.js'
 import { mcpResourceAudience } from './jwe.js'
 import { ALL_SCOPES } from './scopes.js'
@@ -12,6 +13,7 @@ export interface ProtectedResourceMetadata {
 
 export interface AuthorizationServerMetadata {
   issuer: string
+  registration_endpoint?: string
   authorization_endpoint: string
   client_id_metadata_document_supported: true
   authorization_response_iss_parameter_supported: true
@@ -45,6 +47,9 @@ export function buildAuthorizationServerMetadata(
 ): AuthorizationServerMetadata {
   return {
     issuer: env.issuer,
+    ...(museEnabled(env)
+      ? { registration_endpoint: new URL('/register', env.issuer).toString() }
+      : {}),
     authorization_endpoint: new URL('/authorize', env.issuer).toString(),
     client_id_metadata_document_supported: true,
     authorization_response_iss_parameter_supported: true,
@@ -52,7 +57,9 @@ export function buildAuthorizationServerMetadata(
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],
-    token_endpoint_auth_methods_supported: ['none'],
+    token_endpoint_auth_methods_supported: museEnabled(env)
+      ? ['none', 'client_secret_post']
+      : ['none'],
     scopes_supported: [...ALL_SCOPES],
   }
 }

@@ -68,7 +68,13 @@ HTTPS の標準ポートで公開されたパス付きの client_id を指定し
 - 未設定時は任意の公開ホストの CIMD を受け付けます。認可前にクライアントと転送先を確認してください。公開時は入口でリクエスト数、出口で内部ネットワークへの通信を制限してください。
 - ChatGPT のみに限定する例は `OAUTH_CIMD_HOSTS=chatgpt.com` です。複数ホストはカンマ区切りで完全一致です。空文字は全拒否です。
 
-DCR と `OAUTH_CLIENTS_JSON` は廃止しました。旧設定は無視されます。接続先を制限する場合は更新前に `OAUTH_CIMD_HOSTS` を設定してください。CIMD 非対応クライアントは接続できません。旧方式の認可リクエスト、認可コード、更新トークンは利用できません。全インスタンスを更新してから CIMD で再認可してください。発行済みのアクセストークンは期限まで有効です。
+### Muse の動的クライアント登録
+
+Muse 向けに `POST /register` を提供します。`client_name` は `Muse`、`redirect_uris` は `https://agent.meta.ai/api/hatch/oauth/callback` の1件だけを完全一致で受け付けます。登録元の身元は保証できません。認可コードの送信先を固定し、PKCE S256 を必須にします。認証方式は `none` と `client_secret_post`（省略時）です。
+
+`OAUTH_CIMD_HOSTS` を設定している場合は、`agent.meta.ai` を含めたときだけ Muse の登録と利用が可能です。ChatGPT、Claude、Muse に限定する例は `OAUTH_CIMD_HOSTS=chatgpt.com,claude.ai,agent.meta.ai` です。
+
+登録 ID の検証には発行時の `JWE_KEYS_REFRESH_TOKEN` の鍵が必要です。旧 DCR の ID と `OAUTH_CLIENTS_JSON` は使えません。旧接続は再登録・再認可してください。発行済みのアクセストークンは期限まで有効です。
 
 ## MCP 経由のスキル配信
 

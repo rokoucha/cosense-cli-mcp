@@ -1,4 +1,10 @@
-import { resolveCimd, MetadataUnavailable } from './cimd.js'
+import {
+  museEnabled,
+  museRegistration,
+  registerMuse,
+  resolveClient,
+} from './muse.js'
+import { MetadataUnavailable } from './cimd.js'
 import express, { Router } from 'express'
 import type { Request, Response } from 'express'
 import type { CliExecutor } from '../cli/executor.js'
@@ -150,7 +156,14 @@ function sendAuthorizeForm(
     .set('Content-Security-Policy', buildAuthorizeFormCsp(params.redirectUri))
     .set('Cache-Control', 'no-store')
     .type('html')
-    .send(renderAuthorizeForm(params))
+    .send(
+      renderAuthorizeForm({
+        ...params,
+        clientId: params.clientId.startsWith('muse.')
+          ? 'Muse'
+          : params.clientId,
+      }),
+    )
 }
 
 export function createOAuthRouter(env: Env, executor: CliExecutor): Router {
@@ -167,6 +180,29 @@ export function createOAuthRouter(env: Env, executor: CliExecutor): Router {
       .set('Cache-Control', 'no-store')
       .json(buildAuthorizationServerMetadata(env))
   })
+
+  if (museEnabled(env)) {
+    router.post(
+      '/register',
+      express.json({ limit: '8kb' }),
+      async (req, res) => {
+        res.set('Cache-Control', 'no-store')
+        const parsed = museRegistration.safeParse(req.body)
+        if (!parsed.success) {
+          const invalidUri = parsed.error.issues.some(
+            (issue) => issue.path[0] === 'redirect_uris',
+          )
+          res.status(400).json({
+            error: invalidUri
+              ? 'invalid_redirect_uri'
+              : 'invalid_client_metadata',
+          })
+          return
+        }
+        res.status(201).json(await registerMuse(env, parsed.data))
+      },
+    )
+  }
 
   router.get('/authorize', async (req, res, next) => {
     try {
@@ -202,7 +238,7 @@ export function createOAuthRouter(env: Env, executor: CliExecutor): Router {
           .send('invalid_request: client_id is required')
         return
       }
-      const client = await resolveCimd(clientId, env.oauth.cimdHosts)
+      const client = await resolveClient(env, clientId)
       if (!client) {
         res
           .status(400)
@@ -460,11 +496,12 @@ export function createOAuthRouter(env: Env, executor: CliExecutor): Router {
         }
         const authenticated =
           body['client_assertion'] !== undefined ||
-          body['client_secret'] !== undefined ||
           req.headers.authorization !== undefined
         const client = authenticated
           ? undefined
-          : await resolveCimd(clientId, env.oauth.cimdHosts)
+          : await resolveClient(env, clientId, {
+              secret: body['client_secret'],
+            })
         if (!client) {
           res.status(401).json({ error: 'invalid_client' })
           return

@@ -7,7 +7,7 @@ const ENC = 'A256GCM'
 const CLOCK_SKEW_TOLERANCE_SECONDS = 5
 
 interface BaseClaims {
-  client_registration?: 'cimd'
+  client_registration?: 'cimd' | 'muse'
   typ: TokenType
   iss: string
   aud: string
@@ -65,7 +65,7 @@ async function issue<T extends BaseClaims>(
   const now = Math.floor(Date.now() / 1000)
   const payload: BaseClaims = {
     ...claims,
-    client_registration: 'cimd',
+    client_registration: claims.client_id.startsWith('muse.') ? 'muse' : 'cimd',
     typ: type,
     iss: env.issuer,
     iat: now,
@@ -126,7 +126,11 @@ async function verify<T extends BaseClaims>(
     throw new JweVerificationError('typ mismatch')
   }
   // A former static client ID could itself be a valid CIMD URL.
-  if (type !== 'accessToken' && claims.client_registration !== 'cimd') {
+  if (
+    type !== 'accessToken' &&
+    claims.client_registration !==
+      (claims.client_id.startsWith('muse.') ? 'muse' : 'cimd')
+  ) {
     throw new JweVerificationError('legacy client registration')
   }
   if (claims.iss !== env.issuer) {

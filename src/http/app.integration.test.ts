@@ -223,9 +223,13 @@ describe('OAuth + MCP integration', () => {
       issuer: string
       code_challenge_methods_supported: string[]
     }
-    expect(asmBody).not.toHaveProperty('registration_endpoint')
+    expect(asmBody).toHaveProperty(
+      'registration_endpoint',
+      baseUrl + '/register',
+    )
     expect(asmBody).toHaveProperty('token_endpoint_auth_methods_supported', [
       'none',
+      'client_secret_post',
     ])
     expect(asmBody.issuer).toBe(baseUrl)
     expect(asmBody).toMatchObject({
@@ -249,10 +253,32 @@ describe('OAuth + MCP integration', () => {
     expect(response.status).toBe(503)
     expect(await response.json()).toEqual({ error: 'temporarily_unavailable' })
   })
-  it('does not offer DCR or secret authentication', async () => {
-    expect(
-      (await fetch(baseUrl + '/register', { method: 'POST' })).status,
-    ).toBe(404)
+  const museCallback = 'https://agent.meta.ai/api/hatch/oauth/callback'
+  function registerMuse(overrides: Record<string, unknown> = {}) {
+    return fetch(baseUrl + '/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        client_name: 'Muse',
+        redirect_uris: [museCallback],
+        grant_types: ['authorization_code', 'refresh_token'],
+        ...overrides,
+      }),
+    })
+  }
+  it('limits DCR to the exact Muse callback and name', async () => {
+    for (const invalid of [
+      { client_name: 'other' },
+      { redirect_uris: [redirectUri] },
+      { redirect_uris: [museCallback, redirectUri] },
+      { redirect_uris: [museCallback + '?extra'] },
+      { token_endpoint_auth_method: 'client_secret_basic' },
+      { grant_types: ['client_credentials'] },
+    ]) {
+      expect((await registerMuse(invalid)).status).toBe(400)
+    }
+  })
+  it('rejects legacy IDs and secrets for CIMD', async () => {
     for (const params of [
       new URLSearchParams({ client_id: 'test-client' }),
       new URLSearchParams({ client_id: clientId, client_secret: 'secret' }),
@@ -266,7 +292,50 @@ describe('OAuth + MCP integration', () => {
     }
   })
   it('uses CIMD for authorization, exchange and refresh', async () => {
-    const client_id = clientId
+    await completeFlow(clientId, redirectUri)
+  })
+  it.each(['none', 'client_secret_post'])(
+    'registers Muse with %s and completes PKCE and refresh',
+    async (method) => {
+      const registered = await registerMuse({
+        token_endpoint_auth_method: method,
+      })
+      expect(registered.status).toBe(201)
+      const { client_id, client_secret } = (await registered.json()) as {
+        client_id: string
+        client_secret?: string
+      }
+      expect(Boolean(client_secret)).toBe(method === 'client_secret_post')
+      for (const params of [
+        { client_id, client_secret: 'wrong' },
+        { client_id: client_id + 'x', client_secret: client_secret ?? 'wrong' },
+      ]) {
+        const response = await fetch(baseUrl + '/token', {
+          method: 'POST',
+          body: new URLSearchParams({ ...params, grant_type: 'refresh_token' }),
+        })
+        expect(response.status).toBe(401)
+      }
+      const wrong = new URLSearchParams({
+        client_id,
+        redirect_uri: redirectUri,
+        response_type: 'code',
+      })
+      expect(
+        (await fetch(baseUrl + '/authorize?' + wrong, { redirect: 'manual' }))
+          .status,
+      ).toBe(400)
+      await completeFlow(client_id, museCallback, client_secret)
+    },
+  )
+  async function completeFlow(
+    client_id: string,
+    redirectUri: string,
+    secret?: string,
+  ) {
+    const credentials: Record<string, string> = secret
+      ? { client_secret: secret }
+      : {}
     const verifier = 'a'.repeat(43)
     const query = new URLSearchParams({
       client_id,
@@ -312,6 +381,7 @@ describe('OAuth + MCP integration', () => {
       body: new URLSearchParams({
         grant_type: 'authorization_code',
         client_id,
+        ...credentials,
         code,
         redirect_uri: redirectUri,
         code_verifier: verifier,
@@ -324,11 +394,12 @@ describe('OAuth + MCP integration', () => {
       body: new URLSearchParams({
         grant_type: 'refresh_token',
         client_id,
+        ...credentials,
         refresh_token: tokens.refresh_token,
       }),
     })
     expect(refresh.status).toBe(200)
-  })
+  }
 
   async function startAuthorize(
     scope: string,

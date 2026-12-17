@@ -1,4 +1,6 @@
-# cosense-cli-mcp
+# cosense-cli-mcp (deprecated)
+
+公式の [Cosense Remote MCP Server](https://cosen.se/help-jp/Cosense_Remote_MCP_Server) を使ってください。
 
 [`@helpfeel/cosense-cli`](https://github.com/helpfeel/cosense-cli)をMCP経由で使えるようにするサーバー。
 
